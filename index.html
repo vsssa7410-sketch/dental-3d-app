@@ -60,7 +60,6 @@
             to { transform: rotate(360deg); }
         }
 
-        /* Панель снизу */
         #info-panel {
             position: absolute;
             bottom: 0;
@@ -178,7 +177,6 @@
             font-weight: 600;
         }
 
-        /* Кнопка 3D-модели */
         .btn-3d {
             display: block;
             width: 100%;
@@ -199,7 +197,6 @@
             transform: scale(0.98);
         }
 
-        /* Модальное окно для 3D-модели */
         #modal-3d {
             position: fixed;
             top: 0;
@@ -248,7 +245,6 @@
     
     <div id="chart"></div>
 
-    <!-- Панель с информацией -->
     <div id="info-panel">
         <div class="drag-handle" onclick="closePanel()"></div>
         <button class="close-btn" onclick="closePanel()">✕</button>
@@ -266,7 +262,6 @@
         <button class="btn-3d" onclick="open3DModel()">🔍 Посмотреть в 3D</button>
     </div>
 
-    <!-- Модальное окно для 3D -->
     <div id="modal-3d">
         <button class="close-modal" onclick="close3DModel()">✕</button>
         <iframe id="iframe-3d" src="" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
@@ -288,45 +283,45 @@
         const iframe3D = document.getElementById('iframe-3d');
 
         const teethData = {
-            11: { name: "Центральный резец", desc: "Самый крупный из резцов. Имеет долотообразную форму. Расположен в центре зубного ряда.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_11_svg.svg/200px-Tooth_11_svg.svg.png", tags: ["Откусывание", "1 корень"] },
-            12: { name: "Боковой резец", desc: "Меньше центрального. Имеет три бугорка на режущем крае.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_12_svg.svg/200px-Tooth_12_svg.svg.png", tags: ["Откусывание", "1 корень"] },
-            13: { name: "Клык", desc: "Имеет заостренный режущий край. Самый мощный и длинный корень.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_13_svg.svg/200px-Tooth_13_svg.svg.png", tags: ["Разрывание", "1 корень"] },
-            14: { name: "Первый премоляр", desc: "Имеет два бугра (щечный и язычный).", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_14_svg.svg/200px-Tooth_14_svg.svg.png", tags: ["Раздавливание", "2 бугра"] },
-            15: { name: "Второй премоляр", desc: "Похож на первый, но имеет меньшие размеры.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_15_svg.svg/200px-Tooth_15_svg.svg.png", tags: ["Раздавливание", "2 бугра"] },
-            16: { name: "Первый моляр", desc: "Самый крупный зуб в челюсти. Имеет 4 бугра и 3 корня.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_16_svg.svg/200px-Tooth_16_svg.svg.png", tags: ["Перетирание", "4 бугра", "3 корня"] },
-            17: { name: "Второй моляр", desc: "Четыре бугра, 3 корня. Меньше первого моляра.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_17_svg.svg/200px-Tooth_17_svg.svg.png", tags: ["Перетирание", "4 бугра", "3 корня"] },
-            18: { name: "Третий моляр", desc: "Зуб мудрости. Самый вариативный, часто рудиментарный.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_18_svg.svg/200px-Tooth_18_svg.svg.png", tags: ["Рудимент"] },
+            11: { name: "Центральный резец", desc: "Самый крупный из резцов. Имеет долотообразную форму. Расположен в центре зубного ряда.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20central%20incisor%20tooth%20medical%20illustration?width=300&height=300&nologo=true", tags: ["Откусывание", "1 корень"] },
+            12: { name: "Боковой резец", desc: "Меньше центрального. Имеет три бугорка на режущем крае.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lateral%20incisor%20tooth%20medical%20illustration?width=300&height=300&nologo=true", tags: ["Откусывание", "1 корень"] },
+            13: { name: "Клык", desc: "Имеет заостренный режущий край. Самый мощный и длинный корень.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20canine%20tooth%20medical%20illustration?width=300&height=300&nologo=true", tags: ["Разрывание", "1 корень"] },
+            14: { name: "Первый премоляр", desc: "Имеет два бугра (щечный и язычный).", img: "https://image.pollinations.ai/prompt/anatomy%20of%20premolar%20tooth%20medical%20illustration?width=300&height=300&nologo=true", tags: ["Раздавливание", "2 бугра"] },
+            15: { name: "Второй премоляр", desc: "Похож на первый, но имеет меньшие размеры.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20second%20premolar%20tooth?width=300&height=300&nologo=true", tags: ["Раздавливание", "2 бугра"] },
+            16: { name: "Первый моляр", desc: "Самый крупный зуб в челюсти. Имеет 4 бугра и 3 корня.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20molar%20tooth%20with%20roots%20medical%20illustration?width=300&height=300&nologo=true", tags: ["Перетирание", "4 бугра", "3 корня"] },
+            17: { name: "Второй моляр", desc: "Четыре бугра, 3 корня. Меньше первого моляра.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20second%20molar%20tooth?width=300&height=300&nologo=true", tags: ["Перетирание", "4 бугра", "3 корня"] },
+            18: { name: "Третий моляр", desc: "Зуб мудрости. Самый вариативный, часто рудиментарный.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20wisdom%20tooth?width=300&height=300&nologo=true", tags: ["Рудимент"] },
             
-            21: { name: "Центральный резец", desc: "Долотообразная форма. Зеркально отражает зуб 11.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_21_svg.svg/200px-Tooth_21_svg.svg.png", tags: ["Откусывание"] },
-            22: { name: "Боковой резец", desc: "Меньше центрального. Зеркально отражает зуб 12.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_22_svg.svg/200px-Tooth_22_svg.svg.png", tags: ["Откусывание"] },
-            23: { name: "Клык", desc: "Заостренный край, мощный корень. Зеркально отражает 13.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_23_svg.svg/200px-Tooth_23_svg.svg.png", tags: ["Разрывание"] },
-            24: { name: "Первый премоляр", desc: "Два бугра. Зеркально отражает 14.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_24_svg.svg/200px-Tooth_24_svg.svg.png", tags: ["Раздавливание"] },
-            25: { name: "Второй премоляр", desc: "Два бугра. Зеркально отражает 15.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_25_svg.svg/200px-Tooth_25_svg.svg.png", tags: ["Раздавливание"] },
-            26: { name: "Первый моляр", desc: "4 бугра, 3 корня. Зеркально отражает 16.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_26_svg.svg/200px-Tooth_26_svg.svg.png", tags: ["Перетирание"] },
-            27: { name: "Второй моляр", desc: "4 бугра, 3 корня. Зеркально отражает 17.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_27_svg.svg/200px-Tooth_27_svg.svg.png", tags: ["Перетирание"] },
-            28: { name: "Третий моляр", desc: "Зуб мудрости. Рудимент.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_28_svg.svg/200px-Tooth_28_svg.svg.png", tags: ["Рудимент"] },
+            21: { name: "Центральный резец", desc: "Долотообразная форма. Зеркально отражает зуб 11.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20central%20incisor%20tooth?width=300&height=300&nologo=true", tags: ["Откусывание"] },
+            22: { name: "Боковой резец", desc: "Меньше центрального. Зеркально отражает зуб 12.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lateral%20incisor?width=300&height=300&nologo=true", tags: ["Откусывание"] },
+            23: { name: "Клык", desc: "Заостренный край, мощный корень. Зеркально отражает 13.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20canine%20tooth?width=300&height=300&nologo=true", tags: ["Разрывание"] },
+            24: { name: "Первый премоляр", desc: "Два бугра. Зеркально отражает 14.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20premolar?width=300&height=300&nologo=true", tags: ["Раздавливание"] },
+            25: { name: "Второй премоляр", desc: "Два бугра. Зеркально отражает 15.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20second%20premolar?width=300&height=300&nologo=true", tags: ["Раздавливание"] },
+            26: { name: "Первый моляр", desc: "4 бугра, 3 корня. Зеркально отражает 16.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20molar%20tooth?width=300&height=300&nologo=true", tags: ["Перетирание"] },
+            27: { name: "Второй моляр", desc: "4 бугра, 3 корня. Зеркально отражает 17.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20second%20molar?width=300&height=300&nologo=true", tags: ["Перетирание"] },
+            28: { name: "Третий моляр", desc: "Зуб мудрости. Рудимент.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20wisdom%20tooth?width=300&height=300&nologo=true", tags: ["Рудимент"] },
 
-            31: { name: "Центральный резец", desc: "Самый маленький резец. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_31_svg.svg/200px-Tooth_31_svg.svg.png", tags: ["Откусывание"] },
-            32: { name: "Боковой резец", desc: "Больше центрального. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_32_svg.svg/200px-Tooth_32_svg.svg.png", tags: ["Откусывание"] },
-            33: { name: "Клык", desc: "Заостренный край. Разрывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_33_svg.svg/200px-Tooth_33_svg.svg.png", tags: ["Разрывание"] },
-            34: { name: "Первый премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_34_svg.svg/200px-Tooth_34_svg.svg.png", tags: ["Раздавливание"] },
-            35: { name: "Второй премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_35_svg.svg/200px-Tooth_35_svg.svg.png", tags: ["Раздавливание"] },
-            36: { name: "Первый моляр", desc: "4-5 бугров, 2 корня. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_36_svg.svg/200px-Tooth_36_svg.svg.png", tags: ["Перетирание", "4-5 бугров", "2 корня"] },
-            37: { name: "Второй моляр", desc: "4 бугра, 2 корня. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_37_svg.svg/200px-Tooth_37_svg.svg.png", tags: ["Перетирание", "4 бугра", "2 корня"] },
-            38: { name: "Третий моляр", desc: "Зуб мудрости. Рудимент.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_38_svg.svg/200px-Tooth_38_svg.svg.png", tags: ["Рудимент"] },
+            31: { name: "Центральный резец", desc: "Самый маленький резец. Откусывание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20central%20incisor?width=300&height=300&nologo=true", tags: ["Откусывание"] },
+            32: { name: "Боковой резец", desc: "Больше центрального. Откусывание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20lateral%20incisor?width=300&height=300&nologo=true", tags: ["Откусывание"] },
+            33: { name: "Клык", desc: "Заостренный край. Разрывание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20canine?width=300&height=300&nologo=true", tags: ["Разрывание"] },
+            34: { name: "Первый премоляр", desc: "Два бугра. Раздавливание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20premolar?width=300&height=300&nologo=true", tags: ["Раздавливание"] },
+            35: { name: "Второй премоляр", desc: "Два бугра. Раздавливание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20second%20premolar?width=300&height=300&nologo=true", tags: ["Раздавливание"] },
+            36: { name: "Первый моляр", desc: "4-5 бугров, 2 корня. Перетирание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20molar%20tooth?width=300&height=300&nologo=true", tags: ["Перетирание", "4-5 бугров", "2 корня"] },
+            37: { name: "Второй моляр", desc: "4 бугра, 2 корня. Перетирание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20second%20molar?width=300&height=300&nologo=true", tags: ["Перетирание", "4 бугра", "2 корня"] },
+            38: { name: "Третий моляр", desc: "Зуб мудрости. Рудимент.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20wisdom%20tooth?width=300&height=300&nologo=true", tags: ["Рудимент"] },
 
-            41: { name: "Центральный резец", desc: "Самый маленький. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_41_svg.svg/200px-Tooth_41_svg.svg.png", tags: ["Откусывание"] },
-            42: { name: "Боковой резец", desc: "Больше центрального. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_42_svg.svg/200px-Tooth_42_svg.svg.png", tags: ["Откусывание"] },
-            43: { name: "Клык", desc: "Заостренный. Разрывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_43_svg.svg/200px-Tooth_43_svg.svg.png", tags: ["Разрывание"] },
-            44: { name: "Первый премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_44_svg.svg/200px-Tooth_44_svg.svg.png", tags: ["Раздавливание"] },
-            45: { name: "Второй премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_45_svg.svg/200px-Tooth_45_svg.svg.png", tags: ["Раздавливание"] },
-            46: { name: "Первый моляр", desc: "4-5 бугров. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_46_svg.svg/200px-Tooth_46_svg.svg.png", tags: ["Перетирание"] },
-            47: { name: "Второй моляр", desc: "4 бугра. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_47_svg.svg/200px-Tooth_47_svg.svg.png", tags: ["Перетирание"] },
-            48: { name: "Третий моляр", desc: "Зуб мудрости.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_48_svg.svg/200px-Tooth_48_svg.svg.png", tags: ["Рудимент"] },
+            41: { name: "Центральный резец", desc: "Самый маленький. Откусывание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20central%20incisor?width=300&height=300&nologo=true", tags: ["Откусывание"] },
+            42: { name: "Боковой резец", desc: "Больше центрального. Откусывание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20lateral%20incisor?width=300&height=300&nologo=true", tags: ["Откусывание"] },
+            43: { name: "Клык", desc: "Заостренный. Разрывание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20canine?width=300&height=300&nologo=true", tags: ["Разрывание"] },
+            44: { name: "Первый премоляр", desc: "Два бугра. Раздавливание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20premolar?width=300&height=300&nologo=true", tags: ["Раздавливание"] },
+            45: { name: "Второй премоляр", desc: "Два бугра. Раздавливание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20second%20premolar?width=300&height=300&nologo=true", tags: ["Раздавливание"] },
+            46: { name: "Первый моляр", desc: "4-5 бугров. Перетирание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20molar?width=300&height=300&nologo=true", tags: ["Перетирание"] },
+            47: { name: "Второй моляр", desc: "4 бугра. Перетирание.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20second%20molar?width=300&height=300&nologo=true", tags: ["Перетирание"] },
+            48: { name: "Третий моляр", desc: "Зуб мудрости.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20wisdom%20tooth?width=300&height=300&nologo=true", tags: ["Рудимент"] },
         };
 
-        // Ссылка на 3D-модель моляра на Sketchfab (в формате embed)
-        const skfbModelUrl = "https://sketchfab.com/models/8f6f9f2c1d4e4f1f9e0f8e7d6c5b4a39/embed?autospin=1&autostart=1&preload=1&transparent=1";
+        // Ссылка на интерактивную коллекцию зубов от Университета Данди
+        const sketchfabCollectionUrl = "https://sketchfab.com/playlists/embed?collection=4c0d0548c40c463c8cdceb6e00d8df7f&autostart=0";
 
         const viewer = new DentalViewer({
             container: container,
@@ -377,16 +372,14 @@
             container.classList.remove('with-panel');
         };
 
-        // Открытие 3D-модели
         window.open3DModel = function() {
-            iframe3D.src = skfbModelUrl;
+            iframe3D.src = sketchfabCollectionUrl;
             modal3D.classList.add('open');
         };
 
-        // Закрытие 3D-модели
         window.close3DModel = function() {
             modal3D.classList.remove('open');
-            iframe3D.src = ""; // Останавливаем загрузку
+            iframe3D.src = "";
         };
     </script>
 </body>
