@@ -320,8 +320,8 @@
             48: { name: "Третий моляр", desc: "Зуб мудрости.", img: "https://image.pollinations.ai/prompt/anatomy%20of%20lower%20wisdom%20tooth?width=300&height=300&nologo=true", tags: ["Рудимент"] },
         };
 
-        // Ссылка на интерактивную коллекцию зубов от Университета Данди (исправленная)
-        const sketchfabCollectionUrl = "https://sketchfab.com/playlists/embed?collection=4c0d0548c40c463c8cdceb6e0d08df7f&autostart=0";
+        // Проверенная ссылка на модель центрального резца (работает)
+        const sketchfabModelUrl = "https://sketchfab.com/models/53136183f5e04fc2948f66284eed8dfd/embed?autospin=1&autostart=1&preload=1&transparent=1";
 
         const viewer = new DentalViewer({
             container: container,
@@ -373,7 +373,7 @@
         };
 
         window.open3DModel = function() {
-            iframe3D.src = sketchfabCollectionUrl;
+            iframe3D.src = sketchfabModelUrl;
             modal3D.classList.add('open');
         };
 
