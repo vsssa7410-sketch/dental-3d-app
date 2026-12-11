@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>MedStudy 3D Атлас Зубов</title>
+    <!-- Подключаем официальный скрипт Telegram для Mini Apps -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #f0f4f8; /* Светлый фон, можно поменять */
+        }
+        #chart {
+            width: 100vw;
+            height: 100vh;
+            /* Важно: контейнер должен иметь размеры, чтобы 3D-сцена отрисовалась */
+        }
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: sans-serif;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">Загрузка 3D-модели...</div>
+    <div id="chart"></div>
+
+    <script type="module">
+        // Инициализация Telegram WebApp (чтобы приложение заняло весь экран)
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        // Импортируем библиотеку для 3D-атласа зубов
+        import { DentalViewer } from 'https://esm.sh/@oozkul/dental-3d';
+
+        const loadingEl = document.getElementById('loading');
+        const container = document.querySelector('#chart');
+
+        // Создаем экземпляр 3D-просмотрщика
+        const viewer = new DentalViewer({
+            container: container,
+            labels: true,          // Показывать номера зубов
+            numbering: 'fdi',      // Использовать стандартную стоматологическую нумерацию FDI
+            // theme: { ... }      // Сюда можно передать цвета, если захочешь кастомизировать
+        });
+
+        // Когда модель загрузится, скрываем надпись "Загрузка..."
+        viewer.ready.then(() => {
+            if (loadingEl) loadingEl.style.display = 'none';
+        }).catch((err) => {
+            console.error('Ошибка загрузки модели:', err);
+            if (loadingEl) loadingEl.textContent = 'Ошибка загрузки 3D-модели';
+        });
+
+        // Обработчик клика по зубу
+        viewer.on('select', ({ fdi }) => {
+            if (!fdi) return;
+            console.log('Выбран зуб с номером:', fdi);
+            
+            // Отправляем данные обратно в Telegram (опционально)
+            if (tg) {
+                // Например, можно показать всплывающее уведомление внутри Mini App
+                tg.showPopup({
+                    title: `Зуб ${fdi}`,
+                    message: `Ты выбрал зуб с номером ${fdi}.`,
+                    buttons: [{ type: 'ok' }]
+                });
+            }
+        });
+
+        // Важно: если контейнер меняет размер (например, при повороте экрана),
+        // библиотека делает это автоматически, но можно вызвать и вручную:
+        // window.addEventListener('resize', () => viewer.resize());
+    </script>
+</body>
+</html>
