@@ -4,59 +4,278 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>MedStudy 3D Атлас Зубов</title>
-    <!-- Подключаем официальный скрипт Telegram для Mini Apps -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
+        :root {
+            --primary-color: #2A9D8F;
+            --bg-color: #E9F5F3;
+            --panel-bg: rgba(255, 255, 255, 0.9);
+            --text-color: #264653;
+            --accent-color: #E76F51;
+        }
+
         body, html {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background-color: #f0f4f8; /* Светлый фон, можно поменять */
+            background: radial-gradient(circle at center, #ffffff 0%, var(--bg-color) 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-color);
         }
+
+        /* Контейнер для 3D-сцены */
         #chart {
             width: 100vw;
             height: 100vh;
-            /* Важно: контейнер должен иметь размеры, чтобы 3D-сцена отрисовалась */
+            transition: height 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            position: relative;
         }
+        
+        #chart.with-panel {
+            height: 45vh; /* Уменьшаем модель при открытии панели */
+        }
+
+        /* Загрузка */
         .loading {
             position: absolute;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            font-family: sans-serif;
-            color: #333;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--primary-color);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(42, 157, 143, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary-color);
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Стили для выезжающей панели (Glassmorphism) */
+        #info-panel {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60vh;
+            background: var(--panel-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-top-left-radius: 30px;
+            border-top-right-radius: 30px;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.08);
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            padding: 25px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 100;
+            border-top: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        
+        #info-panel.open {
+            transform: translateY(0);
+        }
+
+        /* Индикатор свайпа (полоска сверху) */
+        .drag-handle {
+            width: 40px;
+            height: 5px;
+            background: #ccc;
+            border-radius: 3px;
+            margin: 0 auto 15px auto;
+            opacity: 0.7;
+        }
+        
+        /* Кнопка закрытия */
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.05);
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-color);
+            transition: background 0.2s;
+        }
+        .close-btn:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        /* Заголовки в панели */
+        #info-panel h2 {
+            margin: 0 0 5px 0;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-color);
+            letter-spacing: -0.5px;
+        }
+
+        .tooth-number {
+            display: inline-block;
+            background: var(--primary-color);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(42, 157, 143, 0.2);
+        }
+
+        /* Картинка зуба */
+        .image-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+
+        #info-panel img {
+            max-width: 100%;
+            max-height: 150px;
+            object-fit: contain;
+            display: block;
+        }
+
+        /* Текст описания */
+        .description {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #555;
+            margin-bottom: 20px;
+        }
+
+        /* Метки (Бугры, Корни) */
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .tag {
+            background: rgba(42, 157, 143, 0.1);
+            color: var(--primary-color);
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
     </style>
 </head>
 <body>
-    <div class="loading" id="loading">Загрузка 3D-модели...</div>
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <span>Загрузка 3D-модели...</span>
+    </div>
+    
     <div id="chart"></div>
 
+    <!-- Выезжающая панель -->
+    <div id="info-panel">
+        <div class="drag-handle" onclick="closePanel()"></div>
+        <button class="close-btn" onclick="closePanel()">✕</button>
+        
+        <h2 id="panel-title">Название зуба</h2>
+        <div class="tooth-number" id="panel-number">Зуб №</div>
+        
+        <div class="image-container" id="panel-image-container">
+            <img id="panel-image" src="" alt="Схема зуба">
+        </div>
+        
+        <div class="description" id="panel-description">
+            Описание зуба...
+        </div>
+
+        <div class="tags" id="panel-tags">
+            <!-- Сюда будут добавляться теги (например, "3 корня", "4 бугра") -->
+        </div>
+    </div>
+
     <script type="module">
-        // Инициализация Telegram WebApp (чтобы приложение заняло весь экран)
         const tg = window.Telegram?.WebApp;
         if (tg) {
             tg.ready();
             tg.expand();
         }
 
-        // Импортируем библиотеку для 3D-атласа зубов
         import { DentalViewer } from 'https://esm.sh/@oozkul/dental-3d';
 
         const loadingEl = document.getElementById('loading');
         const container = document.querySelector('#chart');
+        const infoPanel = document.getElementById('info-panel');
 
-        // Создаем экземпляр 3D-просмотрщика
+        // Расширенная база данных с тегами
+        const teethData = {
+            11: { name: "Центральный резец", desc: "Самый крупный из резцов. Имеет долотообразную форму. Расположен в центре зубного ряда.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_11_svg.svg/200px-Tooth_11_svg.svg.png", tags: ["Откусывание", "1 корень"] },
+            12: { name: "Боковой резец", desc: "Меньше центрального. Имеет три бугорка на режущем крае.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_12_svg.svg/200px-Tooth_12_svg.svg.png", tags: ["Откусывание", "1 корень"] },
+            13: { name: "Клык", desc: "Имеет заостренный режущий край. Самый мощный и длинный корень.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_13_svg.svg/200px-Tooth_13_svg.svg.png", tags: ["Разрывание", "1 корень"] },
+            14: { name: "Первый премоляр", desc: "Имеет два бугра (щечный и язычный).", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_14_svg.svg/200px-Tooth_14_svg.svg.png", tags: ["Раздавливание", "2 бугра"] },
+            15: { name: "Второй премоляр", desc: "Похож на первый, но имеет меньшие размеры.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_15_svg.svg/200px-Tooth_15_svg.svg.png", tags: ["Раздавливание", "2 бугра"] },
+            16: { name: "Первый моляр", desc: "Самый крупный зуб в челюсти. Имеет 4 бугра и 3 корня.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_16_svg.svg/200px-Tooth_16_svg.svg.png", tags: ["Перетирание", "4 бугра", "3 корня"] },
+            17: { name: "Второй моляр", desc: "Четыре бугра, 3 корня. Меньше первого моляра.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_17_svg.svg/200px-Tooth_17_svg.svg.png", tags: ["Перетирание", "4 бугра", "3 корня"] },
+            18: { name: "Третий моляр", desc: "Зуб мудрости. Самый вариативный, часто рудиментарный.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_18_svg.svg/200px-Tooth_18_svg.svg.png", tags: ["Рудимент"] },
+            
+            21: { name: "Центральный резец", desc: "Долотообразная форма. Зеркально отражает зуб 11.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_21_svg.svg/200px-Tooth_21_svg.svg.png", tags: ["Откусывание"] },
+            22: { name: "Боковой резец", desc: "Меньше центрального. Зеркально отражает зуб 12.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_22_svg.svg/200px-Tooth_22_svg.svg.png", tags: ["Откусывание"] },
+            23: { name: "Клык", desc: "Заостренный край, мощный корень. Зеркально отражает 13.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_23_svg.svg/200px-Tooth_23_svg.svg.png", tags: ["Разрывание"] },
+            24: { name: "Первый премоляр", desc: "Два бугра. Зеркально отражает 14.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_24_svg.svg/200px-Tooth_24_svg.svg.png", tags: ["Раздавливание"] },
+            25: { name: "Второй премоляр", desc: "Два бугра. Зеркально отражает 15.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_25_svg.svg/200px-Tooth_25_svg.svg.png", tags: ["Раздавливание"] },
+            26: { name: "Первый моляр", desc: "4 бугра, 3 корня. Зеркально отражает 16.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_26_svg.svg/200px-Tooth_26_svg.svg.png", tags: ["Перетирание"] },
+            27: { name: "Второй моляр", desc: "4 бугра, 3 корня. Зеркально отражает 17.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_27_svg.svg/200px-Tooth_27_svg.svg.png", tags: ["Перетирание"] },
+            28: { name: "Третий моляр", desc: "Зуб мудрости. Рудимент.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_28_svg.svg/200px-Tooth_28_svg.svg.png", tags: ["Рудимент"] },
+
+            31: { name: "Центральный резец", desc: "Самый маленький резец. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_31_svg.svg/200px-Tooth_31_svg.svg.png", tags: ["Откусывание"] },
+            32: { name: "Боковой резец", desc: "Больше центрального. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_32_svg.svg/200px-Tooth_32_svg.svg.png", tags: ["Откусывание"] },
+            33: { name: "Клык", desc: "Заостренный край. Разрывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_33_svg.svg/200px-Tooth_33_svg.svg.png", tags: ["Разрывание"] },
+            34: { name: "Первый премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_34_svg.svg/200px-Tooth_34_svg.svg.png", tags: ["Раздавливание"] },
+            35: { name: "Второй премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_35_svg.svg/200px-Tooth_35_svg.svg.png", tags: ["Раздавливание"] },
+            36: { name: "Первый моляр", desc: "4-5 бугров, 2 корня. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_36_svg.svg/200px-Tooth_36_svg.svg.png", tags: ["Перетирание", "4-5 бугров", "2 корня"] },
+            37: { name: "Второй моляр", desc: "4 бугра, 2 корня. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_37_svg.svg/200px-Tooth_37_svg.svg.png", tags: ["Перетирание", "4 бугра", "2 корня"] },
+            38: { name: "Третий моляр", desc: "Зуб мудрости. Рудимент.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_38_svg.svg/200px-Tooth_38_svg.svg.png", tags: ["Рудимент"] },
+
+            41: { name: "Центральный резец", desc: "Самый маленький. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_41_svg.svg/200px-Tooth_41_svg.svg.png", tags: ["Откусывание"] },
+            42: { name: "Боковой резец", desc: "Больше центрального. Откусывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_42_svg.svg/200px-Tooth_42_svg.svg.png", tags: ["Откусывание"] },
+            43: { name: "Клык", desc: "Заостренный. Разрывание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_43_svg.svg/200px-Tooth_43_svg.svg.png", tags: ["Разрывание"] },
+            44: { name: "Первый премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_44_svg.svg/200px-Tooth_44_svg.svg.png", tags: ["Раздавливание"] },
+            45: { name: "Второй премоляр", desc: "Два бугра. Раздавливание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_45_svg.svg/200px-Tooth_45_svg.svg.png", tags: ["Раздавливание"] },
+            46: { name: "Первый моляр", desc: "4-5 бугров. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_46_svg.svg/200px-Tooth_46_svg.svg.png", tags: ["Перетирание"] },
+            47: { name: "Второй моляр", desc: "4 бугра. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_47_svg.svg/200px-Tooth_47_svg.svg.png", tags: ["Перетирание"] },
+            48: { name: "Третий моляр", desc: "Зуб мудрости.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_48_svg.svg/200px-Tooth_48_svg.svg.png", tags: ["Рудимент"] },
+        };
+
         const viewer = new DentalViewer({
             container: container,
-            labels: true,          // Показывать номера зубов
-            numbering: 'fdi',      // Использовать стандартную стоматологическую нумерацию FDI
-            // theme: { ... }      // Сюда можно передать цвета, если захочешь кастомизировать
+            labels: true,
+            numbering: 'fdi',
         });
 
-        // Когда модель загрузится, скрываем надпись "Загрузка..."
         viewer.ready.then(() => {
             if (loadingEl) loadingEl.style.display = 'none';
         }).catch((err) => {
@@ -67,22 +286,44 @@
         // Обработчик клика по зубу
         viewer.on('select', ({ fdi }) => {
             if (!fdi) return;
-            console.log('Выбран зуб с номером:', fdi);
             
-            // Отправляем данные обратно в Telegram (опционально)
-            if (tg) {
-                // Например, можно показать всплывающее уведомление внутри Mini App
-                tg.showPopup({
-                    title: `Зуб ${fdi}`,
-                    message: `Ты выбрал зуб с номером ${fdi}.`,
-                    buttons: [{ type: 'ok' }]
-                });
+            const toothInfo = teethData[fdi] || { name: "Неизвестный зуб", desc: "Описание отсутствует.", img: "", tags: [] };
+            
+            // Заполняем панель
+            document.getElementById('panel-title').textContent = toothInfo.name;
+            document.getElementById('panel-number').textContent = `Зуб №${fdi}`;
+            document.getElementById('panel-description').textContent = toothInfo.desc;
+            
+            // Картинка
+            const imgEl = document.getElementById('panel-image');
+            const imgContainer = document.getElementById('panel-image-container');
+            if (toothInfo.img) {
+                imgEl.src = toothInfo.img;
+                imgContainer.style.display = 'flex';
+            } else {
+                imgContainer.style.display = 'none';
             }
+
+            // Теги
+            const tagsContainer = document.getElementById('panel-tags');
+            tagsContainer.innerHTML = ''; // Очищаем старые
+            toothInfo.tags.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = 'tag';
+                span.textContent = tag;
+                tagsContainer.appendChild(span);
+            });
+            
+            // Открываем панель
+            infoPanel.classList.add('open');
+            container.classList.add('with-panel');
         });
 
-        // Важно: если контейнер меняет размер (например, при повороте экрана),
-        // библиотека делает это автоматически, но можно вызвать и вручную:
-        // window.addEventListener('resize', () => viewer.resize());
+        // Закрытие панели
+        window.closePanel = function() {
+            infoPanel.classList.remove('open');
+            container.classList.remove('with-panel');
+        };
     </script>
 </body>
 </html>
