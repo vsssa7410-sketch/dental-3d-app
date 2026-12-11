@@ -9,9 +9,8 @@
         :root {
             --primary-color: #2A9D8F;
             --bg-color: #E9F5F3;
-            --panel-bg: rgba(255, 255, 255, 0.9);
+            --panel-bg: rgba(255, 255, 255, 0.95);
             --text-color: #264653;
-            --accent-color: #E76F51;
         }
 
         body, html {
@@ -61,6 +60,7 @@
             to { transform: rotate(360deg); }
         }
 
+        /* Панель снизу */
         #info-panel {
             position: absolute;
             bottom: 0;
@@ -142,7 +142,7 @@
             width: 100%;
             display: flex;
             justify-content: center;
-            margin-bottom: 20px;
+            margin-bottom: 15px;
             background: rgba(255, 255, 255, 0.5);
             border-radius: 20px;
             padding: 15px;
@@ -151,14 +151,14 @@
 
         #info-panel img {
             max-width: 100%;
-            max-height: 150px;
+            max-height: 130px;
             object-fit: contain;
             display: block;
         }
 
         .description {
-            font-size: 16px;
-            line-height: 1.6;
+            font-size: 15px;
+            line-height: 1.5;
             color: #555;
             margin-bottom: 20px;
         }
@@ -166,16 +166,76 @@
         .tags {
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 10px;
+            gap: 8px;
+            margin-top: 5px;
         }
         .tag {
             background: rgba(42, 157, 143, 0.1);
             color: var(--primary-color);
-            padding: 6px 12px;
-            border-radius: 10px;
-            font-size: 13px;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
             font-weight: 600;
+        }
+
+        /* Кнопка 3D-модели */
+        .btn-3d {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(42, 157, 143, 0.3);
+            transition: background 0.2s;
+        }
+        .btn-3d:active {
+            transform: scale(0.98);
+        }
+
+        /* Модальное окно для 3D-модели */
+        #modal-3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+        }
+        #modal-3d.open {
+            display: flex;
+        }
+        #modal-3d iframe {
+            flex: 1;
+            border: none;
+            width: 100%;
+            height: 100%;
+        }
+        .close-modal {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 20px;
+            cursor: pointer;
+            z-index: 1001;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
         }
 
     </style>
@@ -188,6 +248,7 @@
     
     <div id="chart"></div>
 
+    <!-- Панель с информацией -->
     <div id="info-panel">
         <div class="drag-handle" onclick="closePanel()"></div>
         <button class="close-btn" onclick="closePanel()">✕</button>
@@ -199,12 +260,16 @@
             <img id="panel-image" src="" alt="Схема зуба">
         </div>
         
-        <div class="description" id="panel-description">
-            Описание зуба...
-        </div>
+        <div class="description" id="panel-description"></div>
+        <div class="tags" id="panel-tags"></div>
 
-        <div class="tags" id="panel-tags">
-        </div>
+        <button class="btn-3d" onclick="open3DModel()">🔍 Посмотреть в 3D</button>
+    </div>
+
+    <!-- Модальное окно для 3D -->
+    <div id="modal-3d">
+        <button class="close-modal" onclick="close3DModel()">✕</button>
+        <iframe id="iframe-3d" src="" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
     </div>
 
     <script type="module">
@@ -219,6 +284,8 @@
         const loadingEl = document.getElementById('loading');
         const container = document.querySelector('#chart');
         const infoPanel = document.getElementById('info-panel');
+        const modal3D = document.getElementById('modal-3d');
+        const iframe3D = document.getElementById('iframe-3d');
 
         const teethData = {
             11: { name: "Центральный резец", desc: "Самый крупный из резцов. Имеет долотообразную форму. Расположен в центре зубного ряда.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_11_svg.svg/200px-Tooth_11_svg.svg.png", tags: ["Откусывание", "1 корень"] },
@@ -257,6 +324,9 @@
             47: { name: "Второй моляр", desc: "4 бугра. Перетирание.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_47_svg.svg/200px-Tooth_47_svg.svg.png", tags: ["Перетирание"] },
             48: { name: "Третий моляр", desc: "Зуб мудрости.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tooth_48_svg.svg/200px-Tooth_48_svg.svg.png", tags: ["Рудимент"] },
         };
+
+        // Ссылка на 3D-модель моляра на Sketchfab (в формате embed)
+        const skfbModelUrl = "https://sketchfab.com/models/8f6f9f2c1d4e4f1f9e0f8e7d6c5b4a39/embed?autospin=1&autostart=1&preload=1&transparent=1";
 
         const viewer = new DentalViewer({
             container: container,
@@ -305,6 +375,18 @@
         window.closePanel = function() {
             infoPanel.classList.remove('open');
             container.classList.remove('with-panel');
+        };
+
+        // Открытие 3D-модели
+        window.open3DModel = function() {
+            iframe3D.src = skfbModelUrl;
+            modal3D.classList.add('open');
+        };
+
+        // Закрытие 3D-модели
+        window.close3DModel = function() {
+            modal3D.classList.remove('open');
+            iframe3D.src = ""; // Останавливаем загрузку
         };
     </script>
 </body>
