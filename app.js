@@ -12,8 +12,6 @@ if (!container) {
 
     // Камера
     const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
-    // Начальная позиция (будет пересчитана при загрузке)
-    camera.position.set(0, 0, 8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -30,8 +28,7 @@ if (!container) {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.autoRotate = false; // ВАЖНО: отключаем автовращение, чтобы камера двигалась только вручную
-    controls.autoRotateSpeed = 0;
+    controls.autoRotate = false; // Отключаем автовращение
 
     // Загрузчик
     const dracoLoader = new DRACOLoader();
@@ -40,30 +37,6 @@ if (!container) {
     loader.setDRACOLoader(dracoLoader);
 
     let currentModel = null;
-
-    /**
-     * Функция подгонки камеры под объект.
-     * Вычисляет bounding sphere и ставит камеру так, чтобы объект целиком помещался в кадр.
-     */
-    function fitCameraToObject(object, offset = 1.15) {
-        const box = new THREE.Box3().setFromObject(object);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-
-        // Максимальный размер по осям
-        const maxDim = Math.max(size.x, size.y, size.z);
-
-        // Вычисляем дистанцию камеры по вертикали и горизонтали
-        const fov = camera.fov * (Math.PI / 180); // в радианах
-        const fitHeightDistance = maxDim / (2 * Math.atan(fov / 2));
-        const fitWidthDistance = fitHeightDistance / camera.aspect;
-        const distance = offset * Math.max(fitHeightDistance, fitWidthDistance);
-
-        // Ставим камеру на ось Z относительно центра
-        camera.position.set(center.x, center.y, center.z + distance);
-        controls.target.copy(center);
-        controls.update();
-    }
 
     // Функция загрузки модели
     function loadTooth(filename) {
@@ -78,24 +51,40 @@ if (!container) {
         loader.load('./models/' + filename, (gltf) => {
             currentModel = gltf.scene;
 
-            // Центрируем модель в мировых координатах
+            // 1. Добавляем модель в сцену
+            scene.add(currentModel);
+
+            // 2. Вычисляем bounding box уже в сцене
             const box = new THREE.Box3().setFromObject(currentModel);
             const center = box.getCenter(new THREE.Vector3());
-            currentModel.position.sub(center); // смещаем к (0,0,0)
-
-            // Масштабируем модель (например, до размера 3 по максимальной оси)
             const size = box.getSize(new THREE.Vector3());
+
+            // 3. Центрируем модель (сдвигаем к 0,0,0)
+            currentModel.position.sub(center);
+
+            // 4. Масштабируем модель
             const maxDim = Math.max(size.x, size.y, size.z);
             const scale = 3 / maxDim;
             currentModel.scale.set(scale, scale, scale);
 
-            scene.add(currentModel);
-            if (loadingEl) loadingEl.style.display = 'none';
+            // 5. Подгоняем камеру под новый bounding box (уже с учётом смещения и масштаба)
+            // Пересчитываем box после трансформаций
+            const newBox = new THREE.Box3().setFromObject(currentModel);
+            const newSize = newBox.getSize(new THREE.Vector3());
+            const newCenter = newBox.getCenter(new THREE.Vector3());
 
-            // ---- КЛЮЧЕВОЕ: подгоняем камеру под модель ----
-            // Применяем к модели, но так как она уже отцентрована в (0,0,0) и отмасштабирована,
-            // достаточно подогнать камеру под bounding box текущей модели.
-            fitCameraToObject(currentModel, 1.3); // 1.3 — небольшой отступ, чтобы зуб был в центре с запасом
+            const newMaxDim = Math.max(newSize.x, newSize.y, newSize.z);
+            const fov = camera.fov * (Math.PI / 180);
+            const fitHeightDistance = newMaxDim / (2 * Math.atan(fov / 2));
+            const fitWidthDistance = fitHeightDistance / camera.aspect;
+            const distance = 1.5 * Math.max(fitHeightDistance, fitWidthDistance); // 1.5 — запас
+
+            // Ставим камеру на ось Z относительно центра
+            camera.position.set(newCenter.x, newCenter.y, newCenter.z + distance);
+            controls.target.copy(newCenter);
+            controls.update();
+
+            if (loadingEl) loadingEl.style.display = 'none';
 
         }, undefined, (err) => {
             console.error("Ошибка загрузки " + filename, err);
@@ -172,7 +161,19 @@ if (!container) {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
                 if (currentModel) {
-                    fitCameraToObject(currentModel, 1.3);
+                    // Сбрасываем камеру на текущую модель
+                    const box = new THREE.Box3().setFromObject(currentModel);
+                    const size = box.getSize(new THREE.Vector3());
+                    const center = box.getCenter(new THREE.Vector3());
+                    const maxDim = Math.max(size.x, size.y, size.z);
+                    const fov = camera.fov * (Math.PI / 180);
+                    const fitHeightDistance = maxDim / (2 * Math.atan(fov / 2));
+                    const fitWidthDistance = fitHeightDistance / camera.aspect;
+                    const distance = 1.5 * Math.max(fitHeightDistance, fitWidthDistance);
+
+                    camera.position.set(center.x, center.y, center.z + distance);
+                    controls.target.copy(center);
+                    controls.update();
                 } else {
                     camera.position.set(0, 0, 8);
                     controls.target.set(0, 0, 0);
