@@ -54,34 +54,31 @@ if (!container) {
             // 1. Добавляем модель в сцену
             scene.add(currentModel);
 
-            // 2. Вычисляем bounding box уже в сцене
+            // 2. Вычисляем bounding box модели
             const box = new THREE.Box3().setFromObject(currentModel);
             const center = box.getCenter(new THREE.Vector3());
             const size = box.getSize(new THREE.Vector3());
 
-            // 3. Центрируем модель (сдвигаем к 0,0,0)
-            currentModel.position.sub(center);
-
-            // 4. Масштабируем модель
+            // 3. Масштабируем модель (НЕ смещаем её!)
             const maxDim = Math.max(size.x, size.y, size.z);
             const scale = 3 / maxDim;
             currentModel.scale.set(scale, scale, scale);
 
-            // 5. Подгоняем камеру под новый bounding box (уже с учётом смещения и масштаба)
-            // Пересчитываем box после трансформаций
-            const newBox = new THREE.Box3().setFromObject(currentModel);
-            const newSize = newBox.getSize(new THREE.Vector3());
-            const newCenter = newBox.getCenter(new THREE.Vector3());
+            // После масштабирования пересчитываем bounding box
+            const boxScaled = new THREE.Box3().setFromObject(currentModel);
+            const centerScaled = boxScaled.getCenter(new THREE.Vector3());
+            const sizeScaled = boxScaled.getSize(new THREE.Vector3());
 
-            const newMaxDim = Math.max(newSize.x, newSize.y, newSize.z);
+            // 4. Ставим камеру и controls.target так, чтобы смотреть на центр модели
+            const maxDimScaled = Math.max(sizeScaled.x, sizeScaled.y, sizeScaled.z);
             const fov = camera.fov * (Math.PI / 180);
-            const fitHeightDistance = newMaxDim / (2 * Math.atan(fov / 2));
+            const fitHeightDistance = maxDimScaled / (2 * Math.atan(fov / 2));
             const fitWidthDistance = fitHeightDistance / camera.aspect;
             const distance = 1.5 * Math.max(fitHeightDistance, fitWidthDistance); // 1.5 — запас
 
-            // Ставим камеру на ось Z относительно центра
-            camera.position.set(newCenter.x, newCenter.y, newCenter.z + distance);
-            controls.target.copy(newCenter);
+            // Камера смещается относительно центра модели
+            camera.position.set(centerScaled.x, centerScaled.y, centerScaled.z + distance);
+            controls.target.copy(centerScaled);
             controls.update();
 
             if (loadingEl) loadingEl.style.display = 'none';
@@ -161,10 +158,9 @@ if (!container) {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
                 if (currentModel) {
-                    // Сбрасываем камеру на текущую модель
                     const box = new THREE.Box3().setFromObject(currentModel);
-                    const size = box.getSize(new THREE.Vector3());
                     const center = box.getCenter(new THREE.Vector3());
+                    const size = box.getSize(new THREE.Vector3());
                     const maxDim = Math.max(size.x, size.y, size.z);
                     const fov = camera.fov * (Math.PI / 180);
                     const fitHeightDistance = maxDim / (2 * Math.atan(fov / 2));
