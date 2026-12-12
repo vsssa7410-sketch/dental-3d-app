@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 export function createViewer(host, loadingEl) {
     const scene = new THREE.Scene();
@@ -43,7 +44,12 @@ export function createViewer(host, loadingEl) {
     let selectedLandmark = '';
     let autoRotate = false;
 
+    // --- ИСПРАВЛЕНИЕ: Подключаем DRACOLoader ---
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
     const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+    // ------------------------------------------
 
     function resize() {
         const w = host.clientWidth;
@@ -137,8 +143,7 @@ export function createViewer(host, loadingEl) {
         loadingEl.hidden = false;
         loadingEl.textContent = 'Загрузка модели…';
         currentEntry = entry;
-        // ИСПРАВЛЕНИЕ: добавлена точка в начале пути
-        const path = `./models/${entry.file}`;
+        const path = `/dental-3d-app/models/${entry.file}`;
         await new Promise((resolve, reject) => {
             loader.load(path, (gltf) => {
                 current = normalize(gltf.scene, entry);
