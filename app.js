@@ -28,7 +28,7 @@ if (!container) {
     container.appendChild(labelRenderer.domElement);
 
     // Свет
-    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
     const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
     dirLight.position.set(5, 10, 7);
     scene.add(dirLight);
@@ -52,41 +52,41 @@ if (!container) {
     let labelsGroup = new THREE.Group();
     scene.add(labelsGroup);
 
-    // === СЛОВАРЬ АНАТОМИЧЕСКИХ СТРУКТУР ДЛЯ РАЗНЫХ ЗУБОВ ===
-    // Координаты подобраны примерно. Если подпись не на месте — подправьте цифры.
+    // === СЛОВАРЬ АНАТОМИЧЕСКИХ СТРУКТУР ===
+    // Координаты [x, y, z] подобраны так, чтобы подписи были вплотную к коронке (y от 0 до 1.5)
     const anatomyData = {
         'mandibular_first_molar.glb': [
-            { name: 'Медиальный щечный бугорок', pos: [1.2, 1.0, 0.8] },
-            { name: 'Дистальный щечный бугорок', pos: [0.8, 0.8, 1.2] },
-            { name: 'Медиальный язычный бугорок', pos: [-1.2, 1.0, 0.8] },
-            { name: 'Дистальный язычный бугорок', pos: [-0.8, 0.8, 1.2] },
-            { name: 'Эмалево-цементная граница', pos: [0, 0, 1.5] },
-            { name: 'Шейка зуба', pos: [0, -0.5, 1.5] },
-            { name: 'Корень', pos: [0, -2.0, 0] }
+            { name: 'Медиальный щечный бугорок', pos: [0.8, 1.2, 0.8] },
+            { name: 'Дистальный щечный бугорок', pos: [0.5, 1.0, 1.2] },
+            { name: 'Медиальный язычный бугорок', pos: [-0.8, 1.2, 0.8] },
+            { name: 'Дистальный язычный бугорок', pos: [-0.5, 1.0, 1.2] },
+            { name: 'Эмалево-цементная граница', pos: [0, 0.2, 1.2] },
+            { name: 'Шейка зуба', pos: [0, -0.3, 1.2] },
+            { name: 'Корень', pos: [0, -1.8, 0] }
         ],
         'mandibular_left_central_incisor.glb': [
             { name: 'Режущий край', pos: [0, 1.5, 0] },
-            { name: 'Медиальный угол', pos: [-1.0, 1.0, 0.5] },
-            { name: 'Дистальный угол', pos: [1.0, 1.0, 0.5] },
+            { name: 'Медиальный угол', pos: [-0.8, 1.0, 0.5] },
+            { name: 'Дистальный угол', pos: [0.8, 1.0, 0.5] },
             { name: 'Язычная ямка', pos: [0, 0.5, -1.0] },
-            { name: 'Шейка зуба', pos: [0, -0.5, 0.5] },
-            { name: 'Корень', pos: [0, -2.0, 0] }
+            { name: 'Шейка зуба', pos: [0, -0.3, 0.8] },
+            { name: 'Корень', pos: [0, -1.8, 0] }
         ],
         'maxillary_canine.glb': [
             { name: 'Режущий бугорок', pos: [0, 1.8, 0] },
-            { name: 'Медиальный гребень', pos: [-1.0, 1.0, 0.5] },
-            { name: 'Дистальный гребень', pos: [1.0, 1.0, 0.5] },
+            { name: 'Медиальный гребень', pos: [-0.8, 1.0, 0.5] },
+            { name: 'Дистальный гребень', pos: [0.8, 1.0, 0.5] },
             { name: 'Язычный бугорок', pos: [0, 0.5, -1.0] },
-            { name: 'Шейка зуба', pos: [0, -0.5, 0.5] },
-            { name: 'Корень', pos: [0, -2.0, 0] }
+            { name: 'Шейка зуба', pos: [0, -0.3, 0.8] },
+            { name: 'Корень', pos: [0, -1.8, 0] }
         ],
         'maxillary_first_premolar.glb': [
-            { name: 'Щечный бугорок', pos: [1.2, 1.2, 0.5] },
-            { name: 'Язычный бугорок', pos: [-1.2, 1.2, 0.5] },
+            { name: 'Щечный бугорок', pos: [1.0, 1.2, 0.5] },
+            { name: 'Язычный бугорок', pos: [-1.0, 1.2, 0.5] },
             { name: 'Медиальная ямка', pos: [0, 1.5, 0] },
             { name: 'Дистальная ямка', pos: [0, 0.8, 1.0] },
-            { name: 'Шейка зуба', pos: [0, -0.5, 0.5] },
-            { name: 'Корень', pos: [0, -2.0, 0] }
+            { name: 'Шейка зуба', pos: [0, -0.3, 0.8] },
+            { name: 'Корень', pos: [0, -1.8, 0] }
         ]
     };
 
@@ -106,17 +106,27 @@ if (!container) {
             div.textContent = item.name;
             div.style.color = '#fff';
             div.style.fontFamily = 'sans-serif';
-            div.style.fontSize = '11px';
+            div.style.fontSize = '12px'; // Чуть увеличил шрифт
             div.style.background = 'rgba(16, 24, 32, 0.9)';
-            div.style.padding = '4px 8px';
+            div.style.padding = '5px 10px';
             div.style.borderRadius = '4px';
             div.style.border = '1px solid #8ab4f8';
             div.style.pointerEvents = 'none';
             div.style.whiteSpace = 'nowrap';
-            div.style.transform = 'translate(-50%, -50%)'; // Центрируем текст относительно точки
+            div.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
             
             const label = new CSS2DObject(div);
+            // Устанавливаем позицию из словаря
             label.position.set(item.pos[0], item.pos[1], item.pos[2]);
+            
+            // Добавляем тонкую линию от подписи к точке на зубе (визуально связывает)
+            // Для простоты мы просто рисуем маленькую точку (сферу) в месте крепления подписи
+            const dotGeo = new THREE.SphereGeometry(0.05);
+            const dotMat = new THREE.MeshBasicMaterial({ color: 0x8ab4f8 });
+            const dot = new THREE.Mesh(dotGeo, dotMat);
+            dot.position.copy(label.position);
+            labelsGroup.add(dot);
+
             labelsGroup.add(label);
         });
 
@@ -139,7 +149,7 @@ if (!container) {
             // Добавляем модель в сцену
             scene.add(currentModel);
 
-            // 1. Центрируем модель (сдвигаем её так, чтобы центр был в 0,0,0)
+            // 1. Центрируем модель
             const box = new THREE.Box3().setFromObject(currentModel);
             const center = box.getCenter(new THREE.Vector3());
             currentModel.position.sub(center);
@@ -147,20 +157,20 @@ if (!container) {
             // 2. Масштабируем
             const size = box.getSize(new THREE.Vector3());
             const maxDim = Math.max(size.x, size.y, size.z);
-            const scale = 3 / maxDim;
+            const scale = 2.5 / maxDim; // Немного уменьшил, чтобы был запас для подписей
             currentModel.scale.set(scale, scale, scale);
 
-            // 3. Ставим камеру
-            camera.position.set(0, 1, 8);
-            controls.target.set(0, 0, 0);
+            // 3. Ставим камеру БЛИЖЕ (зуб будет крупнее)
+            // Дистанция 6 вместо 8, и немного поднимаем камеру
+            camera.position.set(0, 2, 6);
+            controls.target.set(0, 0.5, 0); // Смотрим чуть выше центра (на коронку)
             controls.update();
 
-            // 4. Создаем подписи для этого зуба
+            // 4. Создаем подписи
             createLabelsForTooth(filename);
             
             // Масштабируем группу подписей так же, как модель
             labelsGroup.scale.set(scale, scale, scale);
-            // Привязываем подписи к модели (чтобы двигались вместе)
             currentModel.add(labelsGroup);
             labelsGroup.position.set(0, 0, 0);
 
@@ -204,7 +214,7 @@ if (!container) {
             });
         });
 
-        // 2. Кнопки структур (показывают подписи)
+        // 2. Кнопки структур
         const titleEl = document.getElementById('partTitle');
         const textEl = document.getElementById('partText');
 
@@ -214,7 +224,6 @@ if (!container) {
                 e.currentTarget.classList.add('selected');
                 const part = e.currentTarget.dataset.part;
 
-                // Обновляем текст
                 if (titleEl && textEl) {
                     const texts = {
                         'whole': { title: 'Целый зуб', desc: 'Выберите структуру для изучения.' },
@@ -230,16 +239,14 @@ if (!container) {
                     }
                 }
 
-                // Управляем видимостью подписей
+                // Показ подписей
                 if (labelsGroup) {
                     if (part === 'whole') {
                         labelsGroup.visible = false;
                     } else {
                         labelsGroup.visible = true;
-                        // Показываем только те подписи, которые относятся к выбранной структуре
+                        // Показываем все подписи (для простоты), можно фильтровать по part
                         labelsGroup.children.forEach(child => {
-                            // Логика фильтрации: например, если выбрана "Эмаль", показываем подписи с бугорками
-                            // Для простоты показываем все подписи, если не "whole"
                             child.visible = true;
                         });
                     }
@@ -251,8 +258,8 @@ if (!container) {
         const resetBtn = document.getElementById('resetView');
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
-                camera.position.set(0, 1, 8);
-                controls.target.set(0, 0, 0);
+                camera.position.set(0, 2, 6);
+                controls.target.set(0, 0.5, 0);
                 controls.update();
             });
         }
