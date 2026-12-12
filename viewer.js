@@ -137,7 +137,8 @@ export function createViewer(host, loadingEl) {
         loadingEl.hidden = false;
         loadingEl.textContent = 'Загрузка модели…';
         currentEntry = entry;
-        const path = entry.file.startsWith('models/') ? entry.file : `models/${entry.file}`;
+        // ИСПРАВЛЕНИЕ: добавлена точка в начале пути
+        const path = `./models/${entry.file}`;
         await new Promise((resolve, reject) => {
             loader.load(path, (gltf) => {
                 current = normalize(gltf.scene, entry);
