@@ -45,10 +45,12 @@ export function createViewer(host, loadingEl) {
     let autoRotate = false;
     let targetCameraPos = null;
 
+    // --- Подключение DRACOLoader для сжатых моделей ---
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
     const loader = new GLTFLoader();
     loader.setDRACOLoader(dracoLoader);
+    // -------------------------------------------------
 
     function resize() {
         const w = host.clientWidth;
@@ -104,10 +106,12 @@ export function createViewer(host, loadingEl) {
         marks.forEach((mark) => {
             if (labelsMode === 'selected' && mark.name !== selectedLandmark) return;
             
+            // Берем координаты из манифеста и применяем трансформацию модели
             const v = new THREE.Vector3(...mark.pos);
-            current.localToWorld(v);
+            v.applyMatrix4(current.matrixWorld); 
             v.project(camera);
             
+            // Если точка за камерой, не рисуем подпись
             if (v.z > 1) return;
 
             const x = (v.x * 0.5 + 0.5) * w;
@@ -122,6 +126,7 @@ export function createViewer(host, loadingEl) {
             
             el.style.left = `${x}px`;
             el.style.top = `${y}px`;
+            // Сдвигаем подпись ровно над точкой (стрелочка смотрит вниз)
             el.style.transform = 'translate(-50%, -100%)';
             
             labelLayer.appendChild(el);
@@ -133,11 +138,12 @@ export function createViewer(host, loadingEl) {
         controls.autoRotate = autoRotate;
         controls.autoRotateSpeed = 1.5;
         
+        // Плавное движение камеры к выбранному ориентиру
         if (targetCameraPos) {
             camera.position.lerp(targetCameraPos.camera, 0.1);
             controls.target.lerp(targetCameraPos.target, 0.1);
             if (camera.position.distanceTo(targetCameraPos.camera) < 0.01) {
-                targetCameraPos = null;
+                targetCameraPos = null; // Остановка, когда доехали
             }
         }
         
@@ -283,12 +289,15 @@ export function createViewer(host, loadingEl) {
         const mark = currentEntry?.landmarks?.find(m => m.name === name);
         
         if (mark && current) {
-            const worldPos = new THREE.Vector3(...mark.pos);
-            current.localToWorld(worldPos);
+            // Берем "сырые" координаты из манифеста и применяем матрицу трансформации
+            const rawPos = new THREE.Vector3(...mark.pos);
+            const worldPos = rawPos.clone().applyMatrix4(current.matrixWorld);
             
-            const offset = new THREE.Vector3(0, 0.5, 1.5);
+            // Вычисляем, куда поставить камеру (смещение от точки)
+            const offset = new THREE.Vector3(0, 0.5, 1.5); 
             const targetCamPos = worldPos.clone().add(offset);
             
+            // Запускаем плавное движение
             targetCameraPos = {
                 camera: targetCamPos,
                 target: worldPos
@@ -322,7 +331,7 @@ export function createViewer(host, loadingEl) {
         let bestDist = Infinity;
         currentEntry.landmarks.forEach((mark) => {
             const v = new THREE.Vector3(...mark.pos);
-            current.localToWorld(v);
+            v.applyMatrix4(current.matrixWorld); // Используем ту же логику для кликов
             const d = v.distanceTo(point);
             if (d < bestDist) {
                 bestDist = d;
