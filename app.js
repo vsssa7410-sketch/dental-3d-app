@@ -1,11 +1,12 @@
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
 
 // 1. Настройка сцены
 const container = document.getElementById('canvasHost');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101820); // Темный фон, как в шаблоне
+scene.background = new THREE.Color(0x101820);
 
 const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
 camera.position.set(0, 0, 5);
@@ -18,14 +19,9 @@ container.appendChild(renderer.domElement);
 // 2. Свет
 const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
 scene.add(ambientLight);
-
 const dirLight = new THREE.DirectionalLight(0xffffff, 2);
 dirLight.position.set(5, 5, 5);
 scene.add(dirLight);
-
-const backLight = new THREE.DirectionalLight(0xffffff, 1);
-backLight.position.set(-5, -5, -5);
-scene.add(backLight);
 
 // 3. Управление
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -34,26 +30,37 @@ controls.dampingFactor = 0.05;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 1.0;
 
-// 4. Загрузка модели (используем твой файл моляра)
+// 4. НАСТРОЙКА ЗАГРУЗЧИКА С DRACO
+const dracoLoader = new DRACOLoader();
+// Указываем путь к декодеру (берем с официального CDN Google, чтобы не скачивать файлы)
+dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+
 const loader = new GLTFLoader();
+// Прикрепляем DracoLoader к GLTFLoader
+loader.setDRACOLoader(dracoLoader);
+
 let currentModel = null;
 
 function loadTooth() {
+    // Загружаем модель (теперь она должна распаковаться)
     loader.load('./models/mandibular_first_molar.glb', (gltf) => {
         currentModel = gltf.scene;
         
-        // Центрируем
+        // Центрируем и масштабируем
         const box = new THREE.Box3().setFromObject(currentModel);
         const center = box.getCenter(new THREE.Vector3());
         currentModel.position.sub(center);
         
-        // Масштабируем
         const size = box.getSize(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z);
         const scale = 3 / maxDim;
         currentModel.scale.set(scale, scale, scale);
 
         scene.add(currentModel);
+        document.getElementById('loading').style.display = 'none';
+    }, undefined, (error) => {
+        console.error('Ошибка загрузки:', error);
+        document.getElementById('loading').textContent = 'Ошибка загрузки модели. Проверьте консоль.';
     });
 }
 
