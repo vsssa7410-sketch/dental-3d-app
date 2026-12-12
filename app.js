@@ -550,7 +550,15 @@ async function present(token) {
 function refresh(options = {}) {
     const token = ++viewToken;
     renderPanel(options.keepScroll);
-    return present(token);
+    return present(token).catch((error) => {
+        console.error('Не удалось показать раздел атласа', error);
+        if (token !== viewToken) return;
+        loadingEl.hidden = true;
+        const note = document.createElement('p');
+        note.className = 'note';
+        note.textContent = 'Не удалось загрузить 3D-модель. Проверьте подключение к интернету и откройте раздел ещё раз.';
+        panel.prepend(note);
+    });
 }
 
 async function ask(question) {
