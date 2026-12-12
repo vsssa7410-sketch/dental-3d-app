@@ -11,8 +11,9 @@ if (!container) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101820);
 
+    // Камера: немного отодвинули, чтобы модель влезала целиком
     const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
-    camera.position.set(0, 0, 5);
+    camera.position.set(0, 0, 8); // Отодвинули камеру назад
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -52,19 +53,25 @@ if (!container) {
         loader.load('./models/' + filename, (gltf) => {
             currentModel = gltf.scene;
             
-            // Центрируем
+            // 1. Центрируем модель
             const box = new THREE.Box3().setFromObject(currentModel);
             const center = box.getCenter(new THREE.Vector3());
             currentModel.position.sub(center);
             
-            // Масштабируем
+            // 2. Масштабируем (подгоняем под размер камеры)
             const size = box.getSize(new THREE.Vector3());
             const maxDim = Math.max(size.x, size.y, size.z);
-            const scale = 3 / maxDim;
+            const scale = 3 / maxDim; 
             currentModel.scale.set(scale, scale, scale);
 
             scene.add(currentModel);
             if(loadingEl) loadingEl.style.display = 'none';
+            
+            // 3. Сбрасываем камеру, чтобы она смотрела на центр
+            controls.target.set(0, 0, 0);
+            camera.position.set(0, 0, 8);
+            controls.update();
+            
         }, undefined, (err) => {
             console.error("Ошибка загрузки " + filename, err);
             if(loadingEl) loadingEl.textContent = 'Ошибка загрузки.';
@@ -139,7 +146,7 @@ if (!container) {
         const resetBtn = document.getElementById('resetView');
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
-                camera.position.set(0, 0, 5);
+                camera.position.set(0, 0, 8);
                 controls.target.set(0, 0, 0);
                 controls.update();
             });
