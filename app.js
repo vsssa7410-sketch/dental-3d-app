@@ -1,10 +1,10 @@
-import { initTelegram } from './js/telegram.js';
+import { initTelegram } from './telegram.js';
 import {
     MODULES, TISSUES, PATHOLOGY, PREP_STEPS, MARGIN_TYPES, OCCLUSION, RADIOLOGY, PRIMARY_ROWS,
     describeLandmark, fdiInfo, permanentRows, primaryRows, curriculumAnswer, searchCards
-} from './js/content.js';
-import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './js/progress.js';
-import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam } from './js/exam.js';
+} from './content.js';
+import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './progress.js';
+import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam } from './exam.js';
 
 const panel = document.getElementById('panel');
 const viewerEl = document.getElementById('viewer');
@@ -106,7 +106,7 @@ function show3d(on) {
 
 async function ensureViewer() {
     if (!viewer) {
-        const mod = await import('./js/viewer.js');
+        const mod = await import('./viewer.js');
         viewer = mod.createViewer(document.getElementById('canvasHost'), loadingEl);
         viewer.onLandmark((name) => {
             state.landmark = name;
@@ -811,7 +811,7 @@ document.getElementById('homeMark').addEventListener('click', () => backBtn.clic
 async function boot() {
     panel.innerHTML = '<p class="lead">Загрузка атласа…</p>';
     try {
-        const response = await fetch('./models/manifest.json');
+        const response = await fetch('./manifest.json');
         if (!response.ok) throw new Error('manifest');
         manifest = await response.json();
         progress = await loadProgress(telegram.tg, telegram.userId);
@@ -819,7 +819,7 @@ async function boot() {
         refresh();
     } catch (error) {
         console.error(error);
-        panel.innerHTML = '<p class="lead">Не удалось прочитать models/manifest.json. Откройте атлас через локальный сервер, не как файл с диска.</p>';
+        panel.innerHTML = '<p class="lead">Не удалось прочитать manifest.json. Откройте атлас через локальный сервер, не как файл с диска.</p>';
     }
 }
 
