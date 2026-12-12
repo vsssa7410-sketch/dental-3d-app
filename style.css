@@ -1,50 +1,24 @@
-/* Добавляем стили для кнопок выбора зуба */
-.tooth-selector {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    padding: 10px 20px;
-    background: #1a2530;
-    border-bottom: 1px solid #2a3a4a;
-    overflow-x: auto;
-    white-space: nowrap;
-}
-
-.tooth-btn {
-    background: #2a3a4a;
-    color: #8ab4f8;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 20px;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s;
-    flex-shrink: 0;
-}
-
-.tooth-btn:hover {
-    background: #3a4a5a;
-}
-
-.tooth-btn.active {
-    background: #8ab4f8;
-    color: #101820;
-    font-weight: bold;
-}
-
-/* Остальные стили (если они у тебя были, оставь их, это базовые) */
-body { margin: 0; background: #101820; color: #fff; font-family: sans-serif; }
-.viewer { position: relative; width: 100%; height: 50vh; background: #101820; }
-#canvasHost { width: 100%; height: 100%; display: block; }
-.viewer-label { position: absolute; top: 10px; left: 10px; font-size: 10px; color: #666; letter-spacing: 2px; }
-.view-tools { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
-.tool { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 5px 15px; border-radius: 15px; cursor: pointer; }
-.tool.active { background: #8ab4f8; color: #000; }
-.content { padding: 20px; }
-.structure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
-.structure { background: #1a2530; border: 1px solid #2a3a4a; color: #fff; padding: 10px; border-radius: 10px; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
-.structure.selected { border-color: #8ab4f8; background: #1e2a38; }
-.structure b { font-size: 14px; }
-.structure small { font-size: 11px; color: #888; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-bottom: 5px; }
-.ivory { background: #fff; } .enamel { background: #e0e0e0; } .dentin { background: #f4d03f; } .pulp { background: #e74c3c; } .cement { background: #bdc3c7; } .root { background: #d35400; }
+*{box-sizing:border-box} :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#101820;color:#f3f5f6}
+body{margin:0;background:radial-gradient(ellipse at 50% 20%,#1d303a 0,#101820 60%);min-height:100vh}
+.app{max-width:760px;margin:0 auto;padding:18px 16px 34px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.eyebrow{font-size:10px;letter-spacing:2px;color:#8da5ae;font-weight:700}
+h1{font-size:25px;margin:5px 0 0;letter-spacing:-.7px}.icon-btn{border:1px solid #334852;background:#17262e;color:#eaf1f3;border-radius:12px;width:42px;height:42px;font-size:23px}
+.tooth-selector{display:flex;gap:8px;margin:0 0 12px}
+.tooth-btn{flex:1;border:1px solid #30434b;background:#18272f;color:#eef3f4;border-radius:12px;padding:10px 6px;font-size:13px;font-weight:650}
+.tooth-btn.active{background:#d5e5e8;color:#14232a;border-color:#d5e5e8}
+#loading{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:none;z-index:3;color:#e8eff1;background:#101820cc;border:1px solid #8ab4f8;border-radius:10px;padding:8px 12px;font-size:13px;pointer-events:none}
+.viewer{position:relative;height:min(62vh,520px);min-height:350px;border:1px solid #30434b;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#31434b 0,#17252d 58%,#121d24 100%);box-shadow:0 20px 60px #0005}
+#canvasHost{position:absolute;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.viewer-label{position:absolute;top:15px;left:16px;font-size:9px;letter-spacing:1.6px;color:#9eb2b9;pointer-events:none}
+.view-tools{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:8px;pointer-events:none}
+.tool{pointer-events:auto;border:1px solid #52646b;background:#182a32dd;color:#e8eff1;padding:9px 13px;border-radius:30px;font-size:12px}
+.tool.active{background:#d5e5e8;color:#14232a;border-color:#d5e5e8}
+.content{padding:22px 2px}.section-head{display:flex;justify-content:space-between;align-items:center}h2{font-size:20px;margin:4px 0 0}.tag{font-size:11px;color:#c7d7dc;border:1px solid #43565e;padding:6px 10px;border-radius:20px}
+.description{font-size:14px;line-height:1.55;color:#b9c8cd;margin:12px 0 18px}
+.structure-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.structure{display:grid;grid-template-columns:12px 1fr;grid-template-rows:auto auto;column-gap:9px;text-align:left;align-items:center;background:#18272f;border:1px solid #30434b;border-radius:13px;padding:12px;color:#eef3f4;min-height:62px}
+.structure b{font-size:13px}.structure small{grid-column:2;color:#8fa4ab;font-size:11px;margin-top:3px}.structure.selected{border-color:#b9d1d7;background:#21343d}
+.dot{width:10px;height:10px;border-radius:50%;grid-row:1/3}.ivory{background:#eee3c9}.enamel{background:#fff8e9}.dentin{background:#d9a85d}.pulp{background:#d96b68}.cement{background:#a9a08c}.root{background:#e8d8ba}
+.hint{font-size:11px;color:#71868e;line-height:1.45;margin-top:17px}
+@media(min-width:650px){.structure-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.app{padding-top:28px}}
