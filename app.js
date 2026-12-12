@@ -3,11 +3,11 @@ import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/cont
 import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
 
+// 1. Настройка 3D
 const container = document.getElementById('canvasHost');
 if (!container) {
-    console.error("Ошибка: Элемент с id='canvasHost' не найден!");
+    console.error("Нет canvasHost!");
 } else {
-    // 1. Сцена
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101820);
 
@@ -19,44 +19,37 @@ if (!container) {
     renderer.setPixelRatio(window.devicePixelRatio);
     container.appendChild(renderer.domElement);
 
-    // 2. Свет
+    // Свет
     scene.add(new THREE.AmbientLight(0xffffff, 1.5));
     const dirLight = new THREE.DirectionalLight(0xffffff, 2);
     dirLight.position.set(5, 5, 5);
     scene.add(dirLight);
 
-    // 3. Управление
+    // Управление
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
     controls.autoRotate = true;
     controls.autoRotateSpeed = 1.0;
 
-    // 4. Загрузчик
+    // Загрузчик
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
     const loader = new GLTFLoader();
     loader.setDRACOLoader(dracoLoader);
 
     let currentModel = null;
-    let currentPart = 'whole';
 
-    // Функция загрузки
-    function loadTooth(part) {
-        const loadingEl = document.getElementById('loading');
-        loadingEl.style.display = 'block';
-        loadingEl.textContent = 'Загрузка...';
-
-        // Удаляем старую модель
+    // Функция загрузки модели
+    function loadTooth(filename) {
         if (currentModel) {
             scene.remove(currentModel);
             currentModel = null;
         }
 
-        // В реальном проекте здесь можно менять путь к файлу в зависимости от part
-        // Например: './models/molar_' + part + '.glb'
-        // Пока грузим один и тот же моляр для всех кнопок
-        loader.load('./models/mandibular_first_molar.glb', (gltf) => {
+        const loadingEl = document.getElementById('loading');
+        if(loadingEl) loadingEl.style.display = 'block';
+
+        loader.load('./models/' + filename, (gltf) => {
             currentModel = gltf.scene;
             
             // Центрируем
@@ -70,74 +63,16 @@ if (!container) {
             const scale = 3 / maxDim;
             currentModel.scale.set(scale, scale, scale);
 
-            // Если выбрана не "целая" часть, можно менять прозрачность или цвет (для демо)
-            if (part !== 'whole') {
-                currentModel.traverse((child) => {
-                    if (child.isMesh) {
-                        // Делаем материал полупрозрачным, чтобы имитировать разрез
-                        child.material.transparent = true;
-                        child.material.opacity = 0.6;
-                    }
-                });
-            }
-
             scene.add(currentModel);
-            loadingEl.style.display = 'none';
-            currentPart = part;
-        }, undefined, (error) => {
-            console.error('Ошибка загрузки:', error);
-            loadingEl.textContent = 'Ошибка загрузки.';
+            if(loadingEl) loadingEl.style.display = 'none';
+        }, undefined, (err) => {
+            console.error("Ошибка загрузки " + filename, err);
+            if(loadingEl) loadingEl.textContent = 'Ошибка загрузки.';
         });
     }
 
-    // --- Обработчики кнопок ---
-    document.querySelectorAll('.structure').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            // Убираем выделение со всех кнопок
-            document.querySelectorAll('.structure').forEach(b => b.classList.remove('selected'));
-            // Добавляем выделение на нажатую
-            e.currentTarget.classList.add('selected');
-
-            const part = e.currentTarget.dataset.part;
-            
-            // Меняем текст в заголовке
-            const titleEl = document.getElementById('partTitle');
-            const textEl = document.getElementById('partText');
-            
-            if (part === 'enamel') {
-                titleEl.textContent = 'Эмаль';
-                textEl.textContent = 'Самая твердая ткань в организме. Покрывает коронку зуба.';
-            } else if (part === 'dentin') {
-                titleEl.textContent = 'Дентин';
-                textEl.textContent = 'Твердая ткань, составляющая основную массу зуба.';
-            } else if (part === 'pulp') {
-                titleEl.textContent = 'Пульпа';
-                textEl.textContent = 'Рыхлая соединительная ткань, содержащая нервы и сосуды.';
-            } else if (part === 'cementum') {
-                titleEl.textContent = 'Цемент';
-                textEl.textContent = 'Покрывает корень зуба, обеспечивая прикрепление к кости.';
-            } else if (part === 'root') {
-                titleEl.textContent = 'Корень';
-                textEl.textContent = 'Часть зуба, находящаяся в костной ткани челюсти.';
-            } else {
-                titleEl.textContent = 'Целый зуб';
-                textEl.textContent = 'Вращайте модель пальцем или мышью. Выберите анатомическую структуру, чтобы изучить её.';
-            }
-
-            // Перезагружаем модель с новым "состоянием"
-            loadTooth(part);
-        });
-    });
-
-    // Кнопка сброса вида
-    document.getElementById('resetView').addEventListener('click', () => {
-        camera.position.set(0, 0, 5);
-        controls.target.set(0, 0, 0);
-        controls.update();
-    });
-
-    // Загружаем по умолчанию
-    loadTooth('whole');
+    // Загружаем моляр по умолчанию
+    loadTooth('mandibular_first_molar.glb');
 
     // Анимация
     function animate() {
@@ -147,10 +82,67 @@ if (!container) {
     }
     animate();
 
-    // Адаптация
+    // Адаптация под размер
     window.addEventListener('resize', () => {
         camera.aspect = container.clientWidth / container.clientHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // --- ОБРАБОТКА КНОПОК ---
+    window.addEventListener('load', () => {
+        // 1. Кнопки выбора зубов
+        document.querySelectorAll('.tooth-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.tooth-btn').forEach(b => b.classList.remove('active'));
+                e.currentTarget.classList.add('active');
+                const file = e.currentTarget.dataset.file;
+                loadTooth(file);
+            });
+        });
+
+        // 2. Кнопки структур (текст)
+        const titleEl = document.getElementById('partTitle');
+        const textEl = document.getElementById('partText');
+        
+        document.querySelectorAll('.structure').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.structure').forEach(b => b.classList.remove('selected'));
+                e.currentTarget.classList.add('selected');
+                const part = e.currentTarget.dataset.part;
+                
+                if (!titleEl || !textEl) return;
+
+                if (part === 'enamel') {
+                    titleEl.textContent = 'Эмаль';
+                    textEl.textContent = 'Самая твердая ткань. Покрывает коронку.';
+                } else if (part === 'dentin') {
+                    titleEl.textContent = 'Дентин';
+                    textEl.textContent = 'Твердая ткань под эмалью.';
+                } else if (part === 'pulp') {
+                    titleEl.textContent = 'Пульпа';
+                    textEl.textContent = 'Нервы и сосуды внутри зуба.';
+                } else if (part === 'cementum') {
+                    titleEl.textContent = 'Цемент';
+                    textEl.textContent = 'Покрывает корень.';
+                } else if (part === 'root') {
+                    titleEl.textContent = 'Корень';
+                    textEl.textContent = 'Опорная часть зуба.';
+                } else {
+                    titleEl.textContent = 'Целый зуб';
+                    textEl.textContent = 'Выберите структуру для изучения.';
+                }
+            });
+        });
+
+        // 3. Кнопка сброса
+        const resetBtn = document.getElementById('resetView');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                camera.position.set(0, 0, 5);
+                controls.target.set(0, 0, 0);
+                controls.update();
+            });
+        }
     });
 }
