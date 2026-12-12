@@ -2,9 +2,10 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#101820">
-  <title>Dental Atlas — 3D Tooth</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#071018">
+  <title>MedStudy — Dental Atlas</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script type="importmap">
     {
       "imports": {
@@ -18,52 +19,23 @@
 <body>
   <main class="app">
     <header class="topbar">
-      <div>
-        <div class="eyebrow">DENTAL ATLAS / АНАТОМИЯ</div>
-        <h1>3D-модель зуба</h1>
+      <button id="backBtn" class="icon-btn" type="button" hidden aria-label="К разделам">←</button>
+      <div class="titles">
+        <div class="eyebrow" id="eyebrow">MEDSTUDY</div>
+        <h1 id="title">Dental Atlas</h1>
       </div>
-      <button id="resetView" class="icon-btn" aria-label="Сбросить вид">↺</button>
+      <button id="homeMark" class="mark" type="button" aria-label="К разделам">3D</button>
     </header>
-
-    <div class="tooth-selector">
-      <button class="tooth-btn active" data-file="mandibular_first_molar.glb">Моляр</button>
-      <button class="tooth-btn" data-file="mandibular_left_central_incisor.glb">Резец</button>
-      <button class="tooth-btn" data-file="maxillary_canine.glb">Клык</button>
-      <button class="tooth-btn" data-file="maxillary_first_premolar.glb">Премоляр</button>
+    <div class="stage">
+      <section id="viewer" class="viewer" hidden>
+        <div id="canvasHost"></div>
+        <div id="loading" class="loading" hidden>Загрузка модели…</div>
+        <p id="caption" class="caption"></p>
+      </section>
+      <div id="tools" class="tools" hidden></div>
+      <div id="panel" class="panel"></div>
     </div>
-
-    <section class="viewer">
-      <div id="canvasHost"></div>
-      <div id="loading">Загрузка модели…</div>
-      <div class="viewer-label">ВРАЩАЙТЕ · ПРИБЛИЖАЙТЕ · ИЗУЧАЙТЕ</div>
-      <div class="view-tools">
-        <button id="rotateBtn" class="tool active">Вращение</button>
-        <button id="sectionBtn" class="tool">Разрез</button>
-        <button id="labelsBtn" class="tool">Подписи</button>
-      </div>
-    </section>
-
-    <section class="content">
-      <div class="section-head">
-        <div><div class="eyebrow">ВЫБРАННАЯ СТРУКТУРА</div><h2 id="partTitle">Целый зуб</h2></div>
-        <span class="tag" id="partTag">Обзор</span>
-      </div>
-      <p id="partText" class="description">Вращайте модель пальцем или мышью. Выберите анатомическую структуру в списке ниже, чтобы изучить её.</p>
-
-      <div class="structure-grid" id="structureGrid">
-        <button class="structure selected" data-part="whole"><span class="dot ivory"></span><b>Целый зуб</b><small>Общий вид</small></button>
-        <button class="structure" data-part="enamel"><span class="dot enamel"></span><b>Эмаль</b><small>Коронка</small></button>
-        <button class="structure" data-part="dentin"><span class="dot dentin"></span><b>Дентин</b><small>Твёрдая ткань</small></button>
-        <button class="structure" data-part="pulp"><span class="dot pulp"></span><b>Пульпа</b><small>Полость зуба</small></button>
-        <button class="structure" data-part="cementum"><span class="dot cement"></span><b>Цемент</b><small>Покрывает корень</small></button>
-        <button class="structure" data-part="root"><span class="dot root"></span><b>Корень</b><small>Опорная часть</small></button>
-      </div>
-      <div class="hint">Учебная демонстрационная модель. Геометрия упрощена и не предназначена для клинических измерений.</div>
-    </section>
   </main>
   <script type="module" src="./app.js"></script>
-</body>
-</html>
-
 </body>
 </html>
