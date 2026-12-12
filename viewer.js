@@ -8,7 +8,7 @@ export function createViewer(host, loadingEl) {
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     camera.position.set(0, 1.2, 3.5);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     host.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -158,7 +158,7 @@ export function createViewer(host, loadingEl) {
         loadingEl.hidden = false;
         loadingEl.textContent = 'Загрузка модели…';
         currentEntry = entry;
-        const path = `/dental-3d-app/models/${entry.file}`;
+        const path = new URL(`./models/${encodeURIComponent(entry.file)}`, import.meta.url).href;
         
         await new Promise((resolve, reject) => {
             loader.load(path, (gltf) => {
