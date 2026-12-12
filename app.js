@@ -1,433 +1,826 @@
-import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
-import { CSS2DRenderer, CSS2DObject } from 'https://unpkg.com/three@0.160.0/examples/jsm/renderers/CSS2DRenderer.js';
+import { initTelegram } from './js/telegram.js';
+import {
+    MODULES, TISSUES, PATHOLOGY, PREP_STEPS, MARGIN_TYPES, OCCLUSION, RADIOLOGY, PRIMARY_ROWS,
+    describeLandmark, fdiInfo, permanentRows, primaryRows, curriculumAnswer, searchCards
+} from './js/content.js';
+import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './js/progress.js';
+import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam } from './js/exam.js';
 
-const container = document.getElementById('canvasHost');
-if (!container) {
-    console.error('Нет canvasHost!');
-} else {
-    const TARGET_SIZE = 2.5;
-    const CAMERA_HOME = new THREE.Vector3(0, 2, 6);
-    const TARGET_HOME = new THREE.Vector3(0, 0.5, 0);
+const panel = document.getElementById('panel');
+const viewerEl = document.getElementById('viewer');
+const toolsEl = document.getElementById('tools');
+const loadingEl = document.getElementById('loading');
+const captionEl = document.getElementById('caption');
+const titleEl = document.getElementById('title');
+const eyebrowEl = document.getElementById('eyebrow');
+const backBtn = document.getElementById('backBtn');
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x101820);
+const telegram = initTelegram();
+const state = {
+    moduleId: 'home',
+    toothId: 'm36',
+    landmark: '',
+    tissueId: 'enamel',
+    labelsOn: false,
+    spin: false,
+    clipMode: 'horizontal',
+    clipValue: 0.15,
+    clipOn: true,
+    formulaCode: '36',
+    dentition: 'permanent',
+    jaw: 'all',
+    showFormulaModel: false,
+    pathologyId: PATHOLOGY[0].id,
+    prepId: PREP_STEPS[0].id,
+    prepValue: 0.7,
+    occlusionId: OCCLUSION[0].id,
+    radioId: RADIOLOGY[0].id,
+    primaryIndex: 0,
+    showPrimaryModel: false,
+    explain: false,
+    answer: '',
+    isolate: ''
+};
 
-    const width = container.clientWidth || 1;
-    const height = container.clientHeight || 1;
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+let manifest = { teeth: [], tutorUrl: '' };
+let progress = null;
+let viewer = null;
+let viewToken = 0;
+let examPool = [];
+let examSession = null;
+let examSeconds = 45;
+let examTimer = null;
+let layerMap = {};
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.localClippingEnabled = true;
-    container.appendChild(renderer.domElement);
-
-    const labelRenderer = new CSS2DRenderer();
-    labelRenderer.setSize(width, height);
-    labelRenderer.domElement.style.position = 'absolute';
-    labelRenderer.domElement.style.inset = '0';
-    labelRenderer.domElement.style.pointerEvents = 'none';
-    labelRenderer.domElement.style.zIndex = '1';
-    container.appendChild(labelRenderer.domElement);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
-    dirLight.position.set(5, 10, 7);
-    scene.add(dirLight);
-    const fillLight = new THREE.DirectionalLight(0xffffff, 1);
-    fillLight.position.set(-5, 0, 5);
-    scene.add(fillLight);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.autoRotate = false;
-    controls.minDistance = 2.2;
-    controls.maxDistance = 16;
-    frameCamera();
-
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
-    const loader = new GLTFLoader();
-    loader.setDRACOLoader(dracoLoader);
-
-    const toothRoot = new THREE.Group();
-    scene.add(toothRoot);
-
-    const labelsGroup = new THREE.Group();
-    toothRoot.add(labelsGroup);
-
-    const dotGeometry = new THREE.SphereGeometry(0.045, 16, 12);
-    const dotMaterial = new THREE.MeshBasicMaterial({ color: 0x8ab4f8 });
-    const leaderMaterial = new THREE.LineBasicMaterial({
-        color: 0x8ab4f8,
-        transparent: true,
-        opacity: 0.9
-    });
-
-    const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
-
-    let currentModel = null;
-    let currentFile = null;
-    let loadToken = 0;
-    let labelsWanted = false;
-    let sectionOn = false;
-
-    // В этих GLB коронка верхних зубов смотрит вниз (корень — в челюсть).
-    // Нижние моляр и резец уже стоят коронкой вверх.
-    const crownDownFiles = new Set([
-        'maxillary_canine.glb',
-        'maxillary_first_premolar.glb'
-    ]);
-
-    // Координаты pos сняты с сетки уже вписанной модели: центр в (0,0,0),
-    // высота 2.5, коронка на +Y. Ось +X — щёчная у моляра и премоляра.
-    // У резца медиальная сторона −X, у клыка медиальная +X.
-    // +Z смотрит к камере: у резца и клыка это губная сторона, −Z — язычная.
-    // nudge сдвигает только текст, точка остаётся на анатомической зоне,
-    // поэтому линии расходятся в разные стороны и не пересекаются.
-    const anatomyData = {
-        // Нижний первый моляр: 5 бугорков, борозда между щёчными (+X) и язычными (−X).
-        // +Z — медиально (более широкий корень), −Z — дистально.
-        'mandibular_first_molar.glb': [
-            { name: 'Медиальный щечный бугорок', pos: [0.153, 1.182, 0.382], nudge: [1.2, 0.72, 0.2] },
-            { name: 'Дистальный щечный бугорок', pos: [0.332, 1.25, -0.005], nudge: [1.45, 0.0, 0.0] },
-            { name: 'Дистальный бугорок', pos: [0.346, 1.204, -0.378], nudge: [1.15, -0.6, -0.1] },
-            { name: 'Медиальный язычный бугорок', pos: [-0.59, 1.195, 0.052], nudge: [-1.15, 0.65, 0.05] },
-            { name: 'Дистальный язычный бугорок', pos: [-0.32, 1.171, -0.437], nudge: [-1.35, -0.02, -0.05] },
-            { name: 'Медиальная ямка', pos: [-0.22, 0.912, 0.225], nudge: [0.32, 1.14, 0.08] },
-            { name: 'Дистальная ямка', pos: [-0.11, 0.942, -0.141], nudge: [-1.2, -0.5, -0.05] },
-            { name: 'Шейка зуба', pos: [0.739, 0.4, -0.011], nudge: [0.85, -0.4, 0.12] },
-            { name: 'Эмалево-цементная граница', pos: [-0.663, 0.4, 0.083], nudge: [-0.85, -0.5, 0.1] },
-            { name: 'Корень', pos: [0.204, -1.25, 0.004], nudge: [0.2, -0.48, 0.12] }
-        ],
-        // Нижний резец. Режущий край идёт по X, губная сторона +Z, язычная −Z.
-        // Медиальный угол острее и выше, поэтому он на −X.
-        'mandibular_left_central_incisor.glb': [
-            { name: 'Режущий край', pos: [0.073, 1.25, 0.32], nudge: [0.0, 0.55, 0.05] },
-            { name: 'Медиальный угол', pos: [-0.331, 1.069, 0.386], nudge: [-0.95, 0.28, 0.08] },
-            { name: 'Дистальный угол', pos: [0.332, 1.051, 0.227], nudge: [0.95, 0.22, 0.05] },
-            { name: 'Язычный бугорок', pos: [-0.097, 0.288, -0.359], nudge: [-0.9, 0.05, -0.15] },
-            { name: 'Шейка зуба', pos: [-0.007, 0.369, 0.499], nudge: [0.9, -0.05, 0.15] },
-            { name: 'Корень', pos: [-0.013, -1.25, -0.49], nudge: [0.15, -0.42, 0.1] }
-        ],
-        // Верхний клык. Вершина одна. Более короткий скат (+X) — медиальная фасетка,
-        // длинный (−X) — дистальная. Язычный бугорок — валик у шейки на −Z.
-        'maxillary_canine.glb': [
-            { name: 'Режущий бугорок', pos: [0.045, 1.25, -0.117], nudge: [0.0, 0.55, 0.0] },
-            { name: 'Медиальная фасетка', pos: [0.244, 1.073, 0.012], nudge: [1.0, 0.18, 0.05] },
-            { name: 'Дистальная фасетка', pos: [-0.187, 0.986, -0.111], nudge: [-1.0, 0.16, 0.0] },
-            { name: 'Язычный бугорок', pos: [0.036, 0.485, -0.435], nudge: [-0.85, -0.05, -0.25] },
-            { name: 'Шейка зуба', pos: [-0.057, 0.257, 0.412], nudge: [0.95, -0.05, 0.12] },
-            { name: 'Корень', pos: [0.005, -1.25, 0.334], nudge: [0.15, -0.42, 0.08] }
-        ],
-        // Верхний первый премоляр. Щёчный бугорок выше и лежит на +X, язычный на −X.
-        // Более длинный скат щёчного бугорка уходит на +Z — это дистальная сторона.
-        'maxillary_first_premolar.glb': [
-            { name: 'Щечный бугорок', pos: [0.32, 1.25, -0.047], nudge: [1.05, 0.35, 0.0] },
-            { name: 'Язычный бугорок', pos: [-0.375, 1.108, 0.014], nudge: [-1.05, 0.32, 0.0] },
-            { name: 'Медиальная ямка', pos: [-0.037, 0.92, -0.094], nudge: [-0.35, 1.05, -0.15] },
-            { name: 'Дистальная ямка', pos: [0.068, 0.95, 0.257], nudge: [1.15, 0.02, 0.15] },
-            { name: 'Шейка зуба', pos: [0.557, 0.467, -0.024], nudge: [0.75, -0.15, 0.15] },
-            { name: 'Корень', pos: [0.177, -1.25, 0.092], nudge: [0.2, -0.42, 0.1] }
-        ]
-    };
-
-    const structureTexts = {
-        whole: { title: 'Целый зуб', tag: 'Обзор', desc: 'Выберите структуру для изучения.' },
-        enamel: { title: 'Эмаль', tag: 'Коронка', desc: 'Самая твердая ткань. Покрывает коронку.' },
-        dentin: { title: 'Дентин', tag: 'Твёрдая ткань', desc: 'Твердая ткань под эмалью.' },
-        pulp: { title: 'Пульпа', tag: 'Полость зуба', desc: 'Нервы и сосуды внутри зуба.' },
-        cementum: { title: 'Цемент', tag: 'Корень', desc: 'Покрывает корень.' },
-        root: { title: 'Корень', tag: 'Опорная часть', desc: 'Опорная часть зуба.' }
-    };
-
-    function frameCamera() {
-        camera.position.copy(CAMERA_HOME);
-        controls.target.copy(TARGET_HOME);
-        controls.update();
-    }
-
-    function resize() {
-        const w = container.clientWidth;
-        const h = container.clientHeight;
-        if (!w || !h) return;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-        labelRenderer.setSize(w, h);
-    }
-
-    // Поворот на 180° вокруг X: коронка уходит на +Y, щёчная/язычная стороны (ось X) остаются.
-    function orientCrownUp(model, filename) {
-        model.rotation.set(0, 0, 0);
-        if (crownDownFiles.has(filename)) {
-            model.rotation.x = Math.PI;
-        }
-        model.updateMatrixWorld(true);
-    }
-
-    // Сначала модель в сцене, потом Box3. Поворот не сбрасываем: его задаёт orientCrownUp.
-    // Масштаб меняет центр, если сдвигать объект до scale: position не масштабируется,
-    // поэтому сдвиг = -center * scale, затем ещё раз по уже повёрнутому bbox.
-    function fitModel(model) {
-        model.position.set(0, 0, 0);
-        model.scale.set(1, 1, 1);
-        model.updateMatrixWorld(true);
-
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z);
-        const scale = maxDim > 0 ? TARGET_SIZE / maxDim : 1;
-
-        model.scale.setScalar(scale);
-        model.position.copy(center).multiplyScalar(-scale);
-        model.updateMatrixWorld(true);
-
-        const fitted = new THREE.Box3().setFromObject(model);
-        const fittedCenter = fitted.getCenter(new THREE.Vector3());
-        model.position.sub(fittedCenter);
-        model.updateMatrixWorld(true);
-    }
-
-    function disposeHierarchy(object) {
-        object.traverse((child) => {
-            if (child.geometry) child.geometry.dispose();
-            const materials = child.material
-                ? (Array.isArray(child.material) ? child.material : [child.material])
-                : [];
-            materials.forEach((material) => {
-                Object.values(material).forEach((value) => {
-                    if (value && value.isTexture) value.dispose();
-                });
-                material.dispose();
-            });
-        });
-    }
-
-    function clearLabels() {
-        for (let i = labelsGroup.children.length - 1; i >= 0; i -= 1) {
-            const child = labelsGroup.children[i];
-            labelsGroup.remove(child);
-            if (child.geometry && child.geometry !== dotGeometry) child.geometry.dispose();
-        }
-    }
-
-    function setLabelsVisible(visible) {
-        labelsWanted = visible;
-        labelsGroup.visible = visible;
-        labelsGroup.traverse((obj) => {
-            if (!obj.isCSS2DObject) return;
-            obj.visible = visible;
-            obj.element.style.display = visible ? '' : 'none';
-        });
-        document.getElementById('labelsBtn')?.classList.toggle('active', visible);
-    }
-
-    function applyClipping(object, enabled) {
-        object.traverse((child) => {
-            if (!child.isMesh) return;
-            const materials = Array.isArray(child.material) ? child.material : [child.material];
-            materials.forEach((material) => {
-                material.clippingPlanes = enabled ? [clipPlane] : [];
-                material.clipShadows = enabled;
-                material.needsUpdate = true;
-            });
-        });
-    }
-
-    function styleLabel(div) {
-        div.className = 'anatomy-label';
-        div.style.color = '#fff';
-        div.style.fontFamily = 'sans-serif';
-        div.style.fontSize = '12px';
-        div.style.background = 'rgba(16, 24, 32, 0.9)';
-        div.style.padding = '5px 10px';
-        div.style.borderRadius = '4px';
-        div.style.border = '1px solid #8ab4f8';
-        div.style.pointerEvents = 'none';
-        div.style.whiteSpace = 'nowrap';
-        div.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
-    }
-
-    // pos уже лежит на нужной вершине. Подпись уходит по nudge, а не по лучу
-    // из центра зуба: иначе соседние бугорки получают почти один и тот же вынос
-    // и линии пересекаются.
-    function anchorOnSurface(model, pos, nudge) {
-        const desired = new THREE.Vector3(pos[0], pos[1], pos[2]);
-        const vertex = new THREE.Vector3();
-        let bestDist = Infinity;
-        const surface = desired.clone();
-
-        model.traverse((child) => {
-            if (!child.isMesh) return;
-            const attr = child.geometry.getAttribute('position');
-            if (!attr) return;
-            const matrix = child.matrixWorld;
-            for (let i = 0; i < attr.count; i += 1) {
-                vertex.fromBufferAttribute(attr, i).applyMatrix4(matrix);
-                const dist = vertex.distanceToSquared(desired);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    surface.copy(vertex);
-                }
-            }
-        });
-
-        const offset = new THREE.Vector3(nudge[0], nudge[1], nudge[2]);
-        if (offset.lengthSq() < 1e-6) offset.set(0, 0.4, 0);
-        const label = surface.clone().add(offset);
-        const dot = surface.clone().lerp(label, 0.05);
-
-        return { dot, label };
-    }
-
-    function createLabelsForTooth(filename, model) {
-        clearLabels();
-        const data = anatomyData[filename];
-        if (!data) return;
-
-        data.forEach((item) => {
-            const { dot: dotPos, label: labelPos } = anchorOnSurface(model, item.pos, item.nudge || [0, 0.4, 0]);
-
-            const div = document.createElement('div');
-            styleLabel(div);
-            div.textContent = item.name;
-
-            const label = new CSS2DObject(div);
-            label.position.copy(labelPos);
-            labelsGroup.add(label);
-
-            const dot = new THREE.Mesh(dotGeometry, dotMaterial);
-            dot.position.copy(dotPos);
-            labelsGroup.add(dot);
-
-            const line = new THREE.Line(
-                new THREE.BufferGeometry().setFromPoints([dotPos, labelPos]),
-                leaderMaterial
-            );
-            labelsGroup.add(line);
-        });
-
-        setLabelsVisible(labelsWanted);
-    }
-
-    function removeCurrentModel() {
-        if (!currentModel) return;
-        toothRoot.remove(currentModel);
-        disposeHierarchy(currentModel);
-        currentModel = null;
-    }
-
-    function loadTooth(filename) {
-        if (!filename || filename === currentFile) return;
-        const token = ++loadToken;
-        currentFile = filename;
-
-        removeCurrentModel();
-        clearLabels();
-
-        const loadingEl = document.getElementById('loading');
-        if (loadingEl) {
-            loadingEl.textContent = 'Загрузка модели…';
-            loadingEl.style.display = 'block';
-        }
-
-        loader.load('./models/' + filename, (gltf) => {
-            if (token !== loadToken) {
-                disposeHierarchy(gltf.scene);
-                return;
-            }
-
-            currentModel = gltf.scene;
-            toothRoot.add(currentModel);
-            orientCrownUp(currentModel, filename);
-            fitModel(currentModel);
-            applyClipping(currentModel, sectionOn);
-            frameCamera();
-            createLabelsForTooth(filename, currentModel);
-
-            if (loadingEl) loadingEl.style.display = 'none';
-        }, undefined, (err) => {
-            if (token !== loadToken) return;
-            console.error('Ошибка загрузки ' + filename, err);
-            currentFile = null;
-            if (loadingEl) {
-                loadingEl.style.display = 'block';
-                loadingEl.textContent = 'Ошибка загрузки.';
-            }
-        });
-    }
-
-    function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
-        labelRenderer.render(scene, camera);
-    }
-    animate();
-
-    window.addEventListener('resize', resize);
-    if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(resize).observe(container);
-    }
-
-    document.querySelectorAll('.tooth-btn').forEach((btn) => {
-        btn.addEventListener('click', (event) => {
-            document.querySelectorAll('.tooth-btn').forEach((item) => item.classList.remove('active'));
-            event.currentTarget.classList.add('active');
-            loadTooth(event.currentTarget.dataset.file);
-        });
-    });
-
-    const titleEl = document.getElementById('partTitle');
-    const textEl = document.getElementById('partText');
-    const tagEl = document.getElementById('partTag');
-
-    document.querySelectorAll('.structure').forEach((btn) => {
-        btn.addEventListener('click', (event) => {
-            document.querySelectorAll('.structure').forEach((item) => item.classList.remove('selected'));
-            event.currentTarget.classList.add('selected');
-            const part = event.currentTarget.dataset.part;
-            const info = structureTexts[part];
-            if (info) {
-                if (titleEl) titleEl.textContent = info.title;
-                if (textEl) textEl.textContent = info.desc;
-                if (tagEl) tagEl.textContent = info.tag;
-            }
-            setLabelsVisible(part !== 'whole');
-        });
-    });
-
-    document.getElementById('resetView')?.addEventListener('click', frameCamera);
-
-    document.getElementById('labelsBtn')?.addEventListener('click', () => {
-        setLabelsVisible(!labelsWanted);
-    });
-
-    const rotateBtn = document.getElementById('rotateBtn');
-    const sectionBtn = document.getElementById('sectionBtn');
-    sectionBtn?.addEventListener('click', () => {
-        sectionOn = !sectionOn;
-        sectionBtn.classList.toggle('active', sectionOn);
-        rotateBtn?.classList.toggle('active', !sectionOn);
-        controls.autoRotate = false;
-        if (currentModel) applyClipping(currentModel, sectionOn);
-    });
-    rotateBtn?.addEventListener('click', () => {
-        sectionOn = false;
-        controls.autoRotate = false;
-        rotateBtn.classList.add('active');
-        sectionBtn?.classList.remove('active');
-        if (currentModel) applyClipping(currentModel, false);
-    });
-
-    setLabelsVisible(false);
-    loadTooth('mandibular_first_molar.glb');
+function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
 }
 
+function tooth() {
+    return manifest.teeth.find((item) => item.id === state.toothId) || manifest.teeth[0];
+}
+
+function persist() {
+    if (progress) saveProgress(telegram.tg, telegram.userId, progress);
+}
+
+function foot() {
+    return '<p class="foot">Нумерация FDI (ISO 3950). Сроки прорезывания и число корней — типичные учебные значения, не измерения этих сеток. Атлас не ставит диагноз и не заменяет препарирование на фантоме.</p>';
+}
+
+function stopClock() {
+    if (examTimer) clearInterval(examTimer);
+    examTimer = null;
+}
+
+function startClock() {
+    stopClock();
+    examSeconds = 45;
+    examTimer = setInterval(() => {
+        examSeconds -= 1;
+        const clock = document.getElementById('examClock');
+        if (clock) clock.textContent = `${Math.max(examSeconds, 0)} с`;
+        if (examSeconds <= 0) {
+            stopClock();
+            if (examSession && !examSession.answered) answerQuestion(examSession, '');
+            refresh({ keepScroll: true });
+        }
+    }, 1000);
+}
+
+function wants3d() {
+    if (['anatomy', 'layers', 'section', 'occlusion', 'pathology', 'radio', 'prep'].includes(state.moduleId)) return true;
+    if (state.moduleId === 'exam') return Boolean(examSession && currentQuestion(examSession));
+    if (state.moduleId === 'formula') return state.showFormulaModel;
+    if (state.moduleId === 'primary') return state.showPrimaryModel;
+    return false;
+}
+
+function show3d(on) {
+    viewerEl.hidden = !on;
+    toolsEl.hidden = !on;
+    if (on) requestAnimationFrame(() => viewer?.resize());
+}
+
+async function ensureViewer() {
+    if (!viewer) {
+        const mod = await import('./js/viewer.js');
+        viewer = mod.createViewer(document.getElementById('canvasHost'), loadingEl);
+        viewer.onLandmark((name) => {
+            state.landmark = name;
+            state.explain = false;
+            state.answer = '';
+            if (progress && tooth()) markStructure(progress, tooth().id, name);
+            persist();
+            refresh({ keepScroll: true });
+        });
+    }
+    return viewer;
+}
+
+function clipNormal() {
+    const axes = tooth()?.axes;
+    if (state.clipMode === 'mesiodistal') return axes?.mesial || [0, 0, 1];
+    if (state.clipMode === 'buccolingual') return axes?.facial || [1, 0, 0];
+    if (state.clipMode === 'vertical') return axes?.facial || [1, 0, 0];
+    return [0, 1, 0];
+}
+
+function applySectionClip() {
+    if (!viewer) return;
+    if (!state.clipOn) {
+        viewer.setClip(null);
+        return;
+    }
+    viewer.setClip({ normal: clipNormal(), constant: state.clipValue });
+}
+
+async function showEntry(entry, options, token) {
+    const api = await ensureViewer();
+    if (token !== viewToken) return api;
+    show3d(true);
+    if (api.entry()?.id !== entry.id) {
+        layerMap = await api.load(entry);
+        if (progress) markTooth(progress, entry.id);
+        persist();
+    } else {
+        layerMap = api.applyLayers(state.isolate || null);
+    }
+    if (token !== viewToken) return api;
+    captionEl.textContent = options.caption || entry.caption || `${entry.title}, зуб ${entry.fdi}`;
+    if (options.camera === 'home' || !options.camera) api.frameHome();
+    else if (options.direction) api.frameDirection(options.direction);
+    else api.frameNamed(options.camera);
+    if (options.clip) api.setClip(options.clip);
+    else if (options.section) applySectionClip();
+    else api.setClip(null);
+    api.setAutoRotate(Boolean(options.spin));
+    api.setLabelsMode(options.labels || 'off');
+    if (options.landmark) api.highlight(options.landmark, { text: options.hideText !== true });
+    else api.highlight('');
+    api.resize();
+    return api;
+}
+
+function modelFor(code) {
+    const own = manifest.teeth.find((item) => item.fdi === String(code));
+    if (own) return { entry: own, kind: 'own' };
+    const mirror = manifest.teeth.find((item) => item.mirrorFdi === String(code));
+    if (mirror) return { entry: mirror, kind: 'mirror' };
+    if (code === '16' || code === '26') {
+        const sample = manifest.teeth.find((item) => item.id === 'm16');
+        if (sample) return { entry: sample, kind: 'sample' };
+    }
+    return null;
+}
+
+function header() {
+    const mod = MODULES.find((item) => item.id === state.moduleId);
+    titleEl.textContent = mod ? mod.title : 'Dental Atlas';
+    eyebrowEl.textContent = mod ? 'DENTAL ATLAS' : 'MEDSTUDY';
+    backBtn.hidden = state.moduleId === 'home';
+}
+
+function renderTools() {
+    if (!wants3d() || state.moduleId === 'exam') {
+        toolsEl.innerHTML = state.moduleId === 'exam' && wants3d()
+            ? '<button type="button" data-act="reset-cam">Сброс камеры</button>'
+            : '';
+        return;
+    }
+    toolsEl.innerHTML = `
+      <button type="button" data-act="spin" class="${state.spin ? 'on' : ''}">Автоповорот</button>
+      <button type="button" data-act="labels" class="${state.labelsOn ? 'on' : ''}">Подписи</button>
+      <button type="button" data-act="reset-cam">Сброс камеры</button>`;
+}
+
+function surfaces(entry) {
+    if (entry?.axes) {
+        return [
+            ['facial', entry.axes.facialName],
+            ['oral', entry.axes.oralName],
+            ['mesial', 'Медиальная'],
+            ['distal', 'Дистальная'],
+            ['occlusal', 'Окклюзионная']
+        ];
+    }
+    return [
+        ['home', 'Исходный'],
+        ['front', 'Спереди'],
+        ['top', 'Сверху'],
+        ['left', 'Слева'],
+        ['right', 'Справа']
+    ];
+}
+
+function surfaceButtons(entry) {
+    return `<div class="chips">${surfaces(entry).map(([id, label]) =>
+        `<button type="button" class="chip" data-act="camera" data-id="${id}">${esc(label)}</button>`).join('')}</div>`;
+}
+
+function toothChips() {
+    return `<div class="chips">${manifest.teeth.map((item) =>
+        `<button type="button" class="chip ${item.id === state.toothId ? 'on' : ''}" data-act="tooth" data-id="${item.id}">${esc(item.short)}</button>`).join('')}</div>`;
+}
+
+function infoCard(info) {
+    const tutor = /^https:\/\//.test(manifest.tutorUrl || '');
+    return `<article class="card">
+      <h3>${esc(info.title)}</h3>
+      <p><b>Где.</b> ${esc(info.place)}</p>
+      <p><b>Функция.</b> ${esc(info.role)}</p>
+      <p><b>Гистология.</b> ${esc(info.histo)}</p>
+      <p><b>Клиника.</b> ${esc(info.clinical)}</p>
+      <button type="button" data-act="explain">${tutor ? 'Объяснить с ИИ' : 'Объяснить'}</button>
+      ${state.explain ? `<p class="note">${esc(`${info.title}. ${info.place} ${info.role} На экзамене начните с места и функции, затем назовите клинический смысл: ${info.clinical}`)}</p>
+        <form id="askForm" class="ask"><input name="q" maxlength="240" placeholder="Вопрос по этой структуре"><button type="submit">Спросить</button></form>
+        ${state.answer ? `<p class="note">${esc(state.answer)}</p>` : ''}` : ''}
+    </article>`;
+}
+
+function renderHome() {
+    return `<p class="lead">Интерактивный атлас на загруженных сканах зубов. Разделы открывают модели, срезы и учебные карточки.</p>
+      <div class="grid">${MODULES.map((item) => `<button type="button" class="module" data-act="module" data-id="${item.id}"><b>${esc(item.title)}</b><span>${esc(item.text)}</span></button>`).join('')}</div>
+      ${foot()}`;
+}
+
+function renderAnatomy() {
+    const entry = tooth();
+    const marks = entry?.landmarks || [];
+    const current = marks.find((item) => item.name === state.landmark);
+    const info = current ? describeLandmark(current.name) : {
+        title: entry?.title || 'Зуб',
+        place: 'Наружная поверхность скана: коронка и корень одной сеткой.',
+        role: 'Модель нужна, чтобы выучить форму и названия ориентиров.',
+        histo: 'Отдельные сетки эмали, дентина и пульпы в этом файле не размечены.',
+        clinical: 'Выберите ориентир в списке или нажмите на ближайшую точку модели.'
+    };
+    return `${toothChips()}${surfaceButtons(entry)}
+      <div class="grid">${marks.map((item) => `<button type="button" class="structure ${item.name === state.landmark ? 'on' : ''}" data-act="landmark" data-id="${esc(item.name)}"><b>${esc(item.name)}</b><small>Ориентир на модели</small></button>`).join('')}</div>
+      ${marks.length ? '' : '<p class="note">Для этого скана пока нет размеченных ориентиров. Поверхности переключаются кнопками выше, ткани описаны в разделе «Послойное строение».</p>'}
+      ${infoCard(info)}${foot()}`;
+}
+
+function renderLayers() {
+    const entry = tooth();
+    const tissue = TISSUES.find((item) => item.id === state.tissueId) || TISSUES[0];
+    const hasMesh = Boolean(layerMap[tissue.id]?.length);
+    return `${toothChips()}
+      <p class="lead">Карточки описывают ткани. Прозрачность и изоляция включаются только у сетки, в имени которой есть enamel, dentin, cementum, pulp, canals, periodontium или bone.</p>
+      <div class="grid">${TISSUES.map((item) => `<button type="button" class="structure ${item.id === state.tissueId ? 'on' : ''}" data-act="tissue" data-id="${item.id}"><b>${esc(item.title)}</b><small>${layerMap[item.id] ? 'Сетка в модели есть' : 'Отдельной сетки нет'}</small></button>`).join('')}</div>
+      ${hasMesh ? `<div class="wrap"><button type="button" data-act="isolate" data-id="${tissue.id}">Оставить только этот слой</button><button type="button" data-act="isolate" data-id="">Показать все слои</button></div>` : `<p class="note">В файле ${esc(entry?.file || '')} нет отдельной сетки «${esc(tissue.title)}». На экране наружная поверхность зуба, а не нарисованный слой.</p>`}
+      ${infoCard(tissue)}${foot()}`;
+}
+
+function renderSection() {
+    const named = Boolean(tooth()?.axes);
+    const modes = [
+        ['mesiodistal', named ? 'Продольное' : 'По оси Z'],
+        ['buccolingual', named ? 'Поперечное' : 'По оси X'],
+        ['horizontal', 'Горизонтальное'],
+        ['vertical', named ? 'Вертикальное' : 'По вестибулярной оси']
+    ];
+    return `${toothChips()}
+      <p class="lead">Плоскость отсекает геометрию загруженной сетки. Это не прозрачность. Внутренние ткани на этих сканах не сегментированы, поэтому срез показывает наружную форму.</p>
+      <div class="chips">${modes.map(([id, label]) => `<button type="button" class="chip ${state.clipMode === id ? 'on' : ''}" data-act="clip-mode" data-id="${id}">${label}</button>`).join('')}</div>
+      <label>Положение плоскости <span id="clipReadout">${state.clipValue.toFixed(2)}</span>
+        <input id="clipRange" class="slider" type="range" min="-1.2" max="1.2" step="0.01" value="${state.clipValue}">
+      </label>
+      <div class="wrap"><button type="button" data-act="clip-reset">Сбросить сечение</button></div>
+      <p class="note">${named ? 'Оси взяты из разметки этого зуба.' : 'Анатомические оси этого скана ещё не размечены, поэтому плоскости идут по осям сцены.'} Число на ползунке — условные единицы модели, не миллиметры. Модель можно вращать во время среза.</p>
+      ${foot()}`;
+}
+
+function renderFormula() {
+    const rows = state.dentition === 'primary' ? primaryRows() : permanentRows();
+    const visible = rows.filter((row, index) => {
+        if (state.jaw === 'upper') return index < 2;
+        if (state.jaw === 'lower') return index >= 2;
+        return true;
+    });
+    const info = fdiInfo(state.formulaCode);
+    const linked = modelFor(state.formulaCode);
+    const grids = visible.map((row) => `<div class="fdi ${state.dentition === 'primary' ? 'primary' : ''}">${row.map((code) =>
+        `<button type="button" class="${String(code) === state.formulaCode ? 'on' : ''}" data-act="fdi" data-id="${code}">${code}</button>`).join('')}</div>`).join('');
+    const modelNote = !linked
+        ? 'Отдельной 3D-модели этого номера в библиотеке нет.'
+        : linked.kind === 'own'
+            ? 'К этому номеру привязан собственный скан.'
+            : `В библиотеке есть скан зуба ${linked.entry.fdi}. Его можно открыть как образец формы, это не отдельная сетка номера ${state.formulaCode}.`;
+    return `<div class="chips">
+        <button type="button" class="chip ${state.dentition === 'permanent' ? 'on' : ''}" data-act="dentition" data-id="permanent">Постоянные</button>
+        <button type="button" class="chip ${state.dentition === 'primary' ? 'on' : ''}" data-act="dentition" data-id="primary">Молочные</button>
+        <button type="button" class="chip ${state.jaw === 'all' ? 'on' : ''}" data-act="jaw" data-id="all">Обе челюсти</button>
+        <button type="button" class="chip ${state.jaw === 'upper' ? 'on' : ''}" data-act="jaw" data-id="upper">Верхняя</button>
+        <button type="button" class="chip ${state.jaw === 'lower' ? 'on' : ''}" data-act="jaw" data-id="lower">Нижняя</button>
+      </div>
+      ${grids}
+      ${info ? `<article class="card"><h3>${esc(info.code)} · ${esc(info.title)}</h3>
+        <p><b>Тип.</b> ${esc(info.type)}, ${esc(info.dentition)} прикус.</p>
+        <p><b>Корни.</b> ${esc(info.roots)}. <b>Каналы.</b> ${esc(info.canals)}</p>
+        <p><b>Поверхности.</b> ${esc(info.surfaces)}</p>
+        <p><b>Прорезывание.</b> ${esc(info.eruption)}</p>
+        <p><b>Особенности.</b> ${esc(info.anatomy)}</p>
+        <p><b>Клиника.</b> ${esc(info.clinical)}</p>
+        <p class="note">${esc(modelNote)}</p>
+        ${linked && linked.kind !== 'own' ? `<button type="button" data-act="show-sample">Показать скан зуба ${esc(linked.entry.fdi)}</button>` : ''}
+      </article>` : ''}
+      <p class="note">Полных моделей верхней и нижней дуги в библиотеке нет, поэтому формула собрана как интерактивная схема FDI, а не как расставленные в ряд фиктивные зубы.</p>
+      ${foot()}`;
+}
+
+function renderOcclusion() {
+    const item = OCCLUSION.find((lesson) => lesson.id === state.occlusionId) || OCCLUSION[0];
+    return `<div class="grid">${OCCLUSION.map((lesson) => `<button type="button" class="structure ${lesson.id === item.id ? 'on' : ''}" data-act="occlusion" data-id="${lesson.id}"><b>${esc(lesson.title)}</b></button>`).join('')}</div>
+      <article class="card"><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p></article>
+      <p class="note">Скрыть одну челюсть нельзя: второй дуги в файлах нет. Показан нижний первый моляр, у которого размечены бугры и ямки.</p>${foot()}`;
+}
+
+function renderPrimary() {
+    const row = PRIMARY_ROWS[state.primaryIndex] || PRIMARY_ROWS[0];
+    return `<p class="lead">Сравнение по учебным признакам. Рядом нельзя поставить вторую модель: сканов молочных зубов в библиотеке нет.</p>
+      <div class="grid">${PRIMARY_ROWS.map((item, index) => `<button type="button" class="structure ${index === state.primaryIndex ? 'on' : ''}" data-act="primary" data-id="${index}"><b>${esc(item.title)}</b></button>`).join('')}</div>
+      <article class="card"><h3>${esc(row.title)}</h3>
+        <p><b>Молочный.</b> ${esc(row.primary)}</p>
+        <p><b>Постоянный.</b> ${esc(row.permanent)}</p>
+        <button type="button" data-act="primary-model">Показать постоянный моляр 36</button>
+      </article>${foot()}`;
+}
+
+function renderPathology() {
+    const item = PATHOLOGY.find((lesson) => lesson.id === state.pathologyId) || PATHOLOGY[0];
+    return `<div class="grid">${PATHOLOGY.map((lesson) => `<button type="button" class="structure ${lesson.id === item.id ? 'on' : ''}" data-act="pathology" data-id="${lesson.id}"><b>${esc(lesson.title)}</b><small>${esc(lesson.tissue)}</small></button>`).join('')}</div>
+      <article class="card"><h3>${esc(item.title)}</h3>
+        <p><b>Ткани.</b> ${esc(item.tissue)}</p>
+        <p><b>Область.</b> ${esc(item.area)}</p>
+        <p><b>Механизм.</b> ${esc(item.mechanism)}</p>
+        <p><b>Клиника.</b> ${esc(item.clinical)}</p>
+        <p><b>Диагностика.</b> ${esc(item.diagnosis)}</p>
+        <p><b>Отличия.</b> ${esc(item.differential)}</p>
+        <p><b>Принцип лечения.</b> ${esc(item.treatment)}</p>
+      </article>
+      <p class="note">Отдельной модели дефекта нет. На экране здоровый скан: точка или срез показывают область, а не форму патологической полости.</p>${foot()}`;
+}
+
+function renderRadio() {
+    const item = RADIOLOGY.find((lesson) => lesson.id === state.radioId) || RADIOLOGY[0];
+    return `<div class="grid">${RADIOLOGY.map((lesson) => `<button type="button" class="structure ${lesson.id === item.id ? 'on' : ''}" data-act="radio" data-id="${lesson.id}"><b>${esc(lesson.title)}</b></button>`).join('')}</div>
+      <article class="card"><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p></article>
+      <p class="note">Синтетическая картинка здесь не выдаётся за снимок пациента. Сопоставление идёт через срез настоящей сетки и описание плотностей.</p>${foot()}`;
+}
+
+function marginSvg(id) {
+    const paths = {
+        chamfer: 'M6 8 H34 Q48 8 54 22 H74',
+        shoulder: 'M6 8 H36 V24 H74',
+        bevel: 'M6 8 H32 V20 L46 28 H74',
+        knife: 'M6 10 H40 L70 28'
+    };
+    return `<svg class="margin-svg" viewBox="0 0 80 36" aria-hidden="true"><path d="${paths[id]}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+}
+
+function renderPrep() {
+    const step = PREP_STEPS.find((item) => item.id === state.prepId) || PREP_STEPS[0];
+    return `<div class="grid">${PREP_STEPS.map((item) => `<button type="button" class="structure ${item.id === step.id ? 'on' : ''}" data-act="prep" data-id="${item.id}"><b>${esc(item.title)}</b></button>`).join('')}</div>
+      <article class="card"><h3>${esc(step.title)}</h3><p>${esc(step.text)}</p>
+        ${step.slider ? `<label>Уровень схематического среза <span id="prepReadout">${state.prepValue.toFixed(2)}</span><input id="prepRange" class="slider" type="range" min="-0.2" max="1.15" step="0.01" value="${state.prepValue}"></label>` : ''}
+      </article>
+      <div class="grid">${MARGIN_TYPES.map((item) => `<article class="card">${marginSvg(item.id)}<h3>${esc(item.title)}</h3><p>${esc(item.text)}</p></article>`).join('')}</div>
+      ${foot()}`;
+}
+
+function renderExam() {
+    if (!examSession) {
+        return `<p class="lead">Восемь вопросов по загруженным зубам. На каждый даётся 45 секунд. Подпись скрыта, точка показывает структуру.</p>
+          <div class="wrap"><button type="button" data-act="exam-start">Начать экзамен</button>
+          ${progress.mistakes.length ? `<button type="button" data-act="exam-retry">Повторить ошибки (${progress.mistakes.length})</button>` : ''}</div>${foot()}`;
+    }
+    const question = currentQuestion(examSession);
+    if (!question) {
+        const result = gradeExam(examSession);
+        if (!examSession.stored) {
+            examSession.stored = true;
+            recordExam(progress, result);
+            persist();
+        }
+        return `<div class="stats"><div class="stat"><b>${result.score}/${result.total}</b><span class="muted">верных</span></div><div class="stat"><b>${result.percent}%</b><span class="muted">процент</span></div><div class="stat"><b>${esc(result.grade)}</b><span class="muted">оценка</span></div></div>
+          ${result.missed.length ? `<h2>Ошибки</h2><ul class="list">${result.missed.map((item) => `<li>${esc(item.prompt)} ${esc(item.explain)}</li>`).join('')}</ul>` : '<p class="lead">Ошибок нет.</p>'}
+          <div class="wrap"><button type="button" data-act="exam-start">Новый экзамен</button>
+          ${result.missed.length ? '<button type="button" data-act="exam-retry">Повторить ошибки</button>' : ''}</div>${foot()}`;
+    }
+    return `<p class="muted">Вопрос ${examSession.index + 1} из ${examSession.items.length} · <span id="examClock">${examSeconds} с</span></p>
+      <h2>${esc(question.prompt)}</h2>
+      <div class="grid">${question.options.map((item) => {
+        let cls = 'opt';
+        if (examSession.answered && item.id === question.answer) cls += ' good';
+        else if (examSession.answered && item.id === examSession.picked) cls += ' bad';
+        return `<button type="button" class="${cls}" data-act="exam-answer" data-id="${item.id}" ${examSession.answered ? 'disabled' : ''}>${esc(item.text)}</button>`;
+    }).join('')}</div>
+      ${examSession.answered ? `<p class="note">${esc(question.explain)}</p><button type="button" data-act="exam-next">${examSession.index + 1 >= examSession.items.length ? 'К результату' : 'Дальше'}</button>` : ''}`;
+}
+
+function renderProgress() {
+    const teeth = Object.keys(progress.teeth).length;
+    const structures = Object.keys(progress.structures).length;
+    const modules = Object.keys(progress.modules).length;
+    const percent = progress.answered ? Math.round((progress.correct / progress.answered) * 100) : 0;
+    const weak = weakTopics(progress);
+    return `<div class="stats">
+        <div class="stat"><b>${teeth}</b><span class="muted">зубов открыто</span></div>
+        <div class="stat"><b>${structures}</b><span class="muted">структур</span></div>
+        <div class="stat"><b>${modules}</b><span class="muted">модулей</span></div>
+      </div>
+      <article class="card"><h3>Экзамены</h3>
+        <p>Верных ответов: ${progress.correct} из ${progress.answered} (${percent}%).</p>
+        ${progress.exams.length ? `<ul class="list">${progress.exams.slice(0, 6).map((item) => `<li>${esc(item.grade)}: ${item.score}/${item.total}</li>`).join('')}</ul>` : '<p class="note">Экзамен ещё не пройден.</p>'}
+      </article>
+      <article class="card"><h3>Слабые темы</h3>
+        ${weak.length ? `<ul class="list">${weak.map(([topic, count]) => `<li>${esc(topic)} — ${count}</li>`).join('')}</ul>` : '<p class="note">Ошибок пока нет. Они появятся после экзамена.</p>'}
+      </article>
+      <p class="note">Прогресс хранится на этом устройстве${telegram.userId ? ` и привязан к Telegram id ${esc(telegram.userId)}` : ''}. Внутри Telegram дополнительно пишется в CloudStorage, если клиент его отдаёт.</p>${foot()}`;
+}
+
+function renderPanel(keepScroll) {
+    const scroll = panel.scrollTop;
+    header();
+    const views = {
+        home: renderHome, anatomy: renderAnatomy, layers: renderLayers, section: renderSection,
+        formula: renderFormula, occlusion: renderOcclusion, primary: renderPrimary,
+        pathology: renderPathology, radio: renderRadio, prep: renderPrep, exam: renderExam, progress: renderProgress
+    };
+    panel.innerHTML = (views[state.moduleId] || renderHome)();
+    renderTools();
+    show3d(wants3d());
+    if (keepScroll) panel.scrollTop = scroll;
+    else panel.scrollTop = 0;
+}
+
+async function present(token) {
+    if (!wants3d()) {
+        show3d(false);
+        return;
+    }
+    const entry = tooth();
+    if (state.moduleId === 'anatomy' || state.moduleId === 'layers') {
+        await showEntry(entry, {
+            camera: 'home',
+            landmark: state.landmark,
+            labels: state.labelsOn ? 'all' : (state.landmark ? 'selected' : 'off'),
+            spin: state.spin
+        }, token);
+        if (state.moduleId === 'layers' && state.isolate) viewer?.applyLayers(state.isolate);
+        return;
+    }
+    if (state.moduleId === 'section') {
+        await showEntry(entry, { camera: 'home', section: true, labels: state.labelsOn ? 'all' : 'off', spin: state.spin }, token);
+        return;
+    }
+    if (state.moduleId === 'occlusion') {
+        const lesson = OCCLUSION.find((item) => item.id === state.occlusionId) || OCCLUSION[0];
+        const molar = manifest.teeth.find((item) => item.id === 'm36');
+        await showEntry(molar, {
+            camera: lesson.camera || 'occlusal',
+            landmark: lesson.landmark || '',
+            labels: lesson.landmark ? 'selected' : 'off',
+            caption: 'Нижний первый моляр, зуб 36'
+        }, token);
+        return;
+    }
+    if (state.moduleId === 'pathology') {
+        const lesson = PATHOLOGY.find((item) => item.id === state.pathologyId) || PATHOLOGY[0];
+        const target = manifest.teeth.find((item) => item.id === lesson.view.toothId) || entry;
+        state.toothId = target.id;
+        await showEntry(target, {
+            camera: lesson.view.camera || 'home',
+            landmark: lesson.view.landmark || '',
+            clip: lesson.view.clip || null,
+            labels: lesson.view.landmark ? 'selected' : 'off',
+            caption: 'Здоровый скан. Область указана для ориентира, это не модель болезни.'
+        }, token);
+        return;
+    }
+    if (state.moduleId === 'radio') {
+        const molar = manifest.teeth.find((item) => item.id === 'm36');
+        await showEntry(molar, {
+            camera: 'facial',
+            clip: { normal: [1, 0, 0], constant: 0.05 },
+            caption: 'Продольный срез наружной поверхности зуба 36'
+        }, token);
+        return;
+    }
+    if (state.moduleId === 'prep') {
+        const step = PREP_STEPS.find((item) => item.id === state.prepId) || PREP_STEPS[0];
+        const molar = manifest.teeth.find((item) => item.id === 'm36');
+        const clip = step.slider ? { normal: [0, -1, 0], constant: state.prepValue } : step.clip;
+        await showEntry(molar, {
+            camera: 'home',
+            clip,
+            caption: 'Схема уровня снятия тканей на скане зуба 36, не клиническое препарирование'
+        }, token);
+        return;
+    }
+    if (state.moduleId === 'formula' && state.showFormulaModel) {
+        const linked = modelFor(state.formulaCode);
+        if (!linked) return;
+        const kind = linked.kind === 'own' ? `Скан зуба ${linked.entry.fdi}` : `Образец формы: скан зуба ${linked.entry.fdi}, не отдельная модель номера ${state.formulaCode}`;
+        await showEntry(linked.entry, { camera: 'home', caption: kind, labels: 'off' }, token);
+        return;
+    }
+    if (state.moduleId === 'primary' && state.showPrimaryModel) {
+        const molar = manifest.teeth.find((item) => item.id === 'm36');
+        await showEntry(molar, { camera: 'home', caption: 'Постоянный нижний первый моляр, зуб 36. Молочный скан не подключён.' }, token);
+        return;
+    }
+    if (state.moduleId === 'exam' && examSession) {
+        const question = currentQuestion(examSession);
+        if (!question) return;
+        const target = manifest.teeth.find((item) => item.id === question.toothId) || entry;
+        await showEntry(target, {
+            camera: question.camera || 'home',
+            landmark: question.type === 'landmark' ? question.landmark : '',
+            hideText: !examSession.answered,
+            labels: question.type === 'landmark' ? 'selected' : 'off',
+            caption: examSession.answered ? target.title : 'Осмотрите модель и выберите ответ'
+        }, token);
+    }
+}
+
+function refresh(options = {}) {
+    const token = ++viewToken;
+    renderPanel(options.keepScroll);
+    return present(token);
+}
+
+async function ask(question) {
+    const entry = tooth();
+    const info = fdiInfo(entry?.fdi);
+    const cards = searchCards([
+        { title: entry?.title || '', text: `${info?.anatomy || ''} ${info?.clinical || ''} ${info?.canals || ''}` },
+        ...PATHOLOGY.map((item) => ({ title: item.title, text: `${item.differential} ${item.diagnosis}` }))
+    ]);
+    const local = curriculumAnswer(question, cards) || 'В карточках атласа нет прямой формулировки. Откройте ткань или ориентир и спросите словами из карточки.';
+    const url = manifest.tutorUrl || '';
+    if (!/^https:\/\//.test(url)) return local;
+    try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question,
+                tooth: entry?.fdi || '',
+                structure: state.landmark || state.tissueId,
+                initData: telegram.tg?.initData || ''
+            }),
+            signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (!response.ok) return `${local}\n\nСервер объяснений не ответил. Выше текст атласа.`;
+        const data = await response.json();
+        return data.answer || data.text || local;
+    } catch (error) {
+        console.warn(error);
+        return `${local}\n\nСервер объяснений недоступен. Выше текст атласа.`;
+    }
+}
+
+function openExam(retry) {
+    const ids = retry ? progress.mistakes.map((item) => item.id) : null;
+    examSession = createSession(examPool, { count: 8, onlyIds: ids });
+    if (!examSession.items.length) {
+        examSession = null;
+        return;
+    }
+    startClock();
+}
+
+document.body.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-act]');
+    if (!target) return;
+    const { act, id } = target.dataset;
+    if (act === 'module') {
+        stopClock();
+        state.moduleId = id;
+        state.explain = false;
+        state.answer = '';
+        if (progress) markModule(progress, id);
+        persist();
+        if (id !== 'exam') examSession = null;
+        refresh();
+        return;
+    }
+    if (act === 'tooth') {
+        state.toothId = id;
+        state.landmark = '';
+        state.isolate = '';
+        state.explain = false;
+        refresh();
+        return;
+    }
+    if (act === 'landmark') {
+        state.landmark = id;
+        state.explain = false;
+        state.answer = '';
+        if (progress) markStructure(progress, state.toothId, id);
+        persist();
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'tissue') {
+        state.tissueId = id;
+        state.explain = false;
+        const tissue = TISSUES.find((item) => item.id === id);
+        if (progress && tissue) markStructure(progress, state.toothId, tissue.title);
+        persist();
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'isolate') {
+        state.isolate = id;
+        viewer?.applyLayers(id || null);
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'camera') {
+        const api = viewer;
+        if (!api) return;
+        if (id === 'home') api.frameHome();
+        else if (id === 'front') api.frameDirection([0, 0.15, 1]);
+        else if (id === 'top') api.frameDirection([0, 1, 0]);
+        else if (id === 'left') api.frameDirection([-1, 0.15, 0]);
+        else if (id === 'right') api.frameDirection([1, 0.15, 0]);
+        else api.frameNamed(id);
+        return;
+    }
+    if (act === 'spin') {
+        state.spin = !state.spin;
+        viewer?.setAutoRotate(state.spin);
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'labels') {
+        state.labelsOn = !state.labelsOn;
+        viewer?.setLabelsMode(state.labelsOn ? 'all' : (state.landmark ? 'selected' : 'off'));
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'reset-cam') {
+        viewer?.frameHome();
+        return;
+    }
+    if (act === 'clip-mode') {
+        state.clipMode = id;
+        state.clipOn = true;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'clip-reset') {
+        state.clipValue = 0.15;
+        state.clipMode = 'horizontal';
+        state.clipOn = true;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'fdi') {
+        state.formulaCode = id;
+        const info = fdiInfo(id);
+        if (info && progress) markStructure(progress, `fdi-${id}`, info.title);
+        const linked = modelFor(id);
+        state.showFormulaModel = Boolean(linked && linked.kind === 'own');
+        if (linked && linked.kind === 'own') state.toothId = linked.entry.id;
+        persist();
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'dentition') {
+        state.dentition = id;
+        state.formulaCode = id === 'primary' ? '55' : '36';
+        state.showFormulaModel = id === 'permanent';
+        refresh();
+        return;
+    }
+    if (act === 'jaw') {
+        state.jaw = id;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'show-sample') {
+        const linked = modelFor(state.formulaCode);
+        state.showFormulaModel = Boolean(linked);
+        if (linked) state.toothId = linked.entry.id;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'occlusion') {
+        state.occlusionId = id;
+        refresh();
+        return;
+    }
+    if (act === 'primary') {
+        state.primaryIndex = Number(id);
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'primary-model') {
+        state.showPrimaryModel = true;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'pathology') {
+        state.pathologyId = id;
+        refresh();
+        return;
+    }
+    if (act === 'radio') {
+        state.radioId = id;
+        refresh();
+        return;
+    }
+    if (act === 'prep') {
+        state.prepId = id;
+        refresh();
+        return;
+    }
+    if (act === 'explain') {
+        state.explain = !state.explain;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'exam-start') {
+        openExam(false);
+        refresh();
+        return;
+    }
+    if (act === 'exam-retry') {
+        openExam(true);
+        refresh();
+        return;
+    }
+    if (act === 'exam-answer') {
+        if (!examSession || examSession.answered) return;
+        stopClock();
+        answerQuestion(examSession, id);
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'exam-next') {
+        nextQuestion(examSession);
+        if (currentQuestion(examSession)) startClock();
+        else stopClock();
+        refresh();
+    }
+});
+
+panel.addEventListener('input', (event) => {
+    if (event.target.id === 'clipRange') {
+        state.clipValue = Number(event.target.value);
+        state.clipOn = true;
+        applySectionClip();
+        const readout = document.getElementById('clipReadout');
+        if (readout) readout.textContent = state.clipValue.toFixed(2);
+    }
+    if (event.target.id === 'prepRange') {
+        state.prepValue = Number(event.target.value);
+        viewer?.setClip({ normal: [0, -1, 0], constant: state.prepValue });
+        const readout = document.getElementById('prepReadout');
+        if (readout) readout.textContent = state.prepValue.toFixed(2);
+    }
+});
+
+panel.addEventListener('submit', async (event) => {
+    if (event.target.id !== 'askForm') return;
+    event.preventDefault();
+    const question = new FormData(event.target).get('q')?.toString() || '';
+    state.answer = 'Собираю объяснение…';
+    refresh({ keepScroll: true });
+    state.answer = await ask(question);
+    refresh({ keepScroll: true });
+});
+
+backBtn.addEventListener('click', () => {
+    stopClock();
+    state.moduleId = 'home';
+    examSession = null;
+    refresh();
+});
+document.getElementById('homeMark').addEventListener('click', () => backBtn.click());
+
+async function boot() {
+    panel.innerHTML = '<p class="lead">Загрузка атласа…</p>';
+    try {
+        const response = await fetch('./models/manifest.json');
+        if (!response.ok) throw new Error('manifest');
+        manifest = await response.json();
+        progress = await loadProgress(telegram.tg, telegram.userId);
+        examPool = buildPool(manifest.teeth);
+        refresh();
+    } catch (error) {
+        console.error(error);
+        panel.innerHTML = '<p class="lead">Не удалось прочитать models/manifest.json. Откройте атлас через локальный сервер, не как файл с диска.</p>';
+    }
+}
+
+boot();
