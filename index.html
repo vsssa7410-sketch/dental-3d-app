@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#101820">
   <title>Dental Atlas — 3D Tooth</title>
-  
   <script type="importmap">
     {
       "imports": {
@@ -14,7 +13,6 @@
       }
     }
   </script>
-
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -27,7 +25,6 @@
       <button id="resetView" class="icon-btn" aria-label="Сбросить вид">↺</button>
     </header>
 
-    <!-- Блок выбора зуба -->
     <div class="tooth-selector">
       <button class="tooth-btn active" data-file="mandibular_first_molar.glb">Моляр</button>
       <button class="tooth-btn" data-file="mandibular_left_central_incisor.glb">Резец</button>
@@ -37,11 +34,12 @@
 
     <section class="viewer">
       <div id="canvasHost"></div>
+      <div id="loading">Загрузка модели…</div>
       <div class="viewer-label">ВРАЩАЙТЕ · ПРИБЛИЖАЙТЕ · ИЗУЧАЙТЕ</div>
       <div class="view-tools">
         <button id="rotateBtn" class="tool active">Вращение</button>
         <button id="sectionBtn" class="tool">Разрез</button>
-        <button id="labelsBtn" class="tool active">Подписи</button>
+        <button id="labelsBtn" class="tool">Подписи</button>
       </div>
     </section>
 
@@ -63,7 +61,9 @@
       <div class="hint">Учебная демонстрационная модель. Геометрия упрощена и не предназначена для клинических измерений.</div>
     </section>
   </main>
-  
   <script type="module" src="./app.js"></script>
+</body>
+</html>
+
 </body>
 </html>
