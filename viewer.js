@@ -43,13 +43,12 @@ export function createViewer(host, loadingEl) {
     let labelsMode = 'off';
     let selectedLandmark = '';
     let autoRotate = false;
+    let targetCameraPos = null;
 
-    // --- ИСПРАВЛЕНИЕ: Подключаем DRACOLoader ---
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
     const loader = new GLTFLoader();
     loader.setDRACOLoader(dracoLoader);
-    // ------------------------------------------
 
     function resize() {
         const w = host.clientWidth;
@@ -93,14 +92,6 @@ export function createViewer(host, loadingEl) {
         return model;
     }
 
-    function makeLabel(text, pos, nudge) {
-        const el = document.createElement('div');
-        el.className = 'anatomy-label';
-        el.textContent = text;
-        labelLayer.appendChild(el);
-        return { el, pos: new THREE.Vector3(...pos), nudge: nudge ? new THREE.Vector3(...nudge) : null };
-    }
-
     function updateLabels() {
         const w = host.clientWidth;
         const h = host.clientHeight;
@@ -112,18 +103,27 @@ export function createViewer(host, loadingEl) {
         labelLayer.innerHTML = '';
         marks.forEach((mark) => {
             if (labelsMode === 'selected' && mark.name !== selectedLandmark) return;
+            
             const v = new THREE.Vector3(...mark.pos);
             current.localToWorld(v);
             v.project(camera);
+            
+            if (v.z > 1) return;
+
             const x = (v.x * 0.5 + 0.5) * w;
             const y = (-v.y * 0.5 + 0.5) * h;
-            if (v.z > 1) return;
+            
             const el = document.createElement('div');
             el.className = 'anatomy-label';
+            if (mark.name === selectedLandmark) {
+                el.classList.add('selected');
+            }
             el.textContent = mark.name;
+            
             el.style.left = `${x}px`;
             el.style.top = `${y}px`;
-            el.style.transform = 'translate(-50%, -120%)';
+            el.style.transform = 'translate(-50%, -100%)';
+            
             labelLayer.appendChild(el);
         });
     }
@@ -132,6 +132,15 @@ export function createViewer(host, loadingEl) {
         requestAnimationFrame(animate);
         controls.autoRotate = autoRotate;
         controls.autoRotateSpeed = 1.5;
+        
+        if (targetCameraPos) {
+            camera.position.lerp(targetCameraPos.camera, 0.1);
+            controls.target.lerp(targetCameraPos.target, 0.1);
+            if (camera.position.distanceTo(targetCameraPos.camera) < 0.01) {
+                targetCameraPos = null;
+            }
+        }
+        
         controls.update();
         renderer.render(scene, camera);
         updateLabels();
@@ -144,6 +153,7 @@ export function createViewer(host, loadingEl) {
         loadingEl.textContent = 'Загрузка модели…';
         currentEntry = entry;
         const path = `/dental-3d-app/models/${entry.file}`;
+        
         await new Promise((resolve, reject) => {
             loader.load(path, (gltf) => {
                 current = normalize(gltf.scene, entry);
@@ -269,6 +279,22 @@ export function createViewer(host, loadingEl) {
     function highlight(name, opts = {}) {
         selectedLandmark = name;
         if (labelsMode === 'off' && name) labelsMode = 'selected';
+        
+        const mark = currentEntry?.landmarks?.find(m => m.name === name);
+        
+        if (mark && current) {
+            const worldPos = new THREE.Vector3(...mark.pos);
+            current.localToWorld(worldPos);
+            
+            const offset = new THREE.Vector3(0, 0.5, 1.5);
+            const targetCamPos = worldPos.clone().add(offset);
+            
+            targetCameraPos = {
+                camera: targetCamPos,
+                target: worldPos
+            };
+        }
+        
         updateLabels();
     }
 
