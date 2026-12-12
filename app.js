@@ -3,7 +3,6 @@ import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/cont
 import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
 
-// 1. Настройка 3D
 const container = document.getElementById('canvasHost');
 if (!container) {
     console.error("Нет canvasHost!");
@@ -11,9 +10,10 @@ if (!container) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101820);
 
-    // Камера: немного отодвинули, чтобы модель влезала целиком
+    // Камера
     const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
-    camera.position.set(0, 0, 8); // Отодвинули камеру назад
+    // Начальная позиция (будет пересчитана при загрузке)
+    camera.position.set(0, 0, 8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -29,8 +29,9 @@ if (!container) {
     // Управление
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 1.0;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false; // ВАЖНО: отключаем автовращение, чтобы камера двигалась только вручную
+    controls.autoRotateSpeed = 0;
 
     // Загрузчик
     const dracoLoader = new DRACOLoader();
@@ -40,6 +41,30 @@ if (!container) {
 
     let currentModel = null;
 
+    /**
+     * Функция подгонки камеры под объект.
+     * Вычисляет bounding sphere и ставит камеру так, чтобы объект целиком помещался в кадр.
+     */
+    function fitCameraToObject(object, offset = 1.15) {
+        const box = new THREE.Box3().setFromObject(object);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+
+        // Максимальный размер по осям
+        const maxDim = Math.max(size.x, size.y, size.z);
+
+        // Вычисляем дистанцию камеры по вертикали и горизонтали
+        const fov = camera.fov * (Math.PI / 180); // в радианах
+        const fitHeightDistance = maxDim / (2 * Math.atan(fov / 2));
+        const fitWidthDistance = fitHeightDistance / camera.aspect;
+        const distance = offset * Math.max(fitHeightDistance, fitWidthDistance);
+
+        // Ставим камеру на ось Z относительно центра
+        camera.position.set(center.x, center.y, center.z + distance);
+        controls.target.copy(center);
+        controls.update();
+    }
+
     // Функция загрузки модели
     function loadTooth(filename) {
         if (currentModel) {
@@ -48,33 +73,33 @@ if (!container) {
         }
 
         const loadingEl = document.getElementById('loading');
-        if(loadingEl) loadingEl.style.display = 'block';
+        if (loadingEl) loadingEl.style.display = 'block';
 
         loader.load('./models/' + filename, (gltf) => {
             currentModel = gltf.scene;
-            
-            // 1. Центрируем модель
+
+            // Центрируем модель в мировых координатах
             const box = new THREE.Box3().setFromObject(currentModel);
             const center = box.getCenter(new THREE.Vector3());
-            currentModel.position.sub(center);
-            
-            // 2. Масштабируем (подгоняем под размер камеры)
+            currentModel.position.sub(center); // смещаем к (0,0,0)
+
+            // Масштабируем модель (например, до размера 3 по максимальной оси)
             const size = box.getSize(new THREE.Vector3());
             const maxDim = Math.max(size.x, size.y, size.z);
-            const scale = 3 / maxDim; 
+            const scale = 3 / maxDim;
             currentModel.scale.set(scale, scale, scale);
 
             scene.add(currentModel);
-            if(loadingEl) loadingEl.style.display = 'none';
-            
-            // 3. Сбрасываем камеру, чтобы она смотрела на центр
-            controls.target.set(0, 0, 0);
-            camera.position.set(0, 0, 8);
-            controls.update();
-            
+            if (loadingEl) loadingEl.style.display = 'none';
+
+            // ---- КЛЮЧЕВОЕ: подгоняем камеру под модель ----
+            // Применяем к модели, но так как она уже отцентрована в (0,0,0) и отмасштабирована,
+            // достаточно подогнать камеру под bounding box текущей модели.
+            fitCameraToObject(currentModel, 1.3); // 1.3 — небольшой отступ, чтобы зуб был в центре с запасом
+
         }, undefined, (err) => {
             console.error("Ошибка загрузки " + filename, err);
-            if(loadingEl) loadingEl.textContent = 'Ошибка загрузки.';
+            if (loadingEl) loadingEl.textContent = 'Ошибка загрузки.';
         });
     }
 
@@ -111,13 +136,13 @@ if (!container) {
         // 2. Кнопки структур (текст)
         const titleEl = document.getElementById('partTitle');
         const textEl = document.getElementById('partText');
-        
+
         document.querySelectorAll('.structure').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 document.querySelectorAll('.structure').forEach(b => b.classList.remove('selected'));
                 e.currentTarget.classList.add('selected');
                 const part = e.currentTarget.dataset.part;
-                
+
                 if (!titleEl || !textEl) return;
 
                 if (part === 'enamel') {
@@ -146,9 +171,13 @@ if (!container) {
         const resetBtn = document.getElementById('resetView');
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
-                camera.position.set(0, 0, 8);
-                controls.target.set(0, 0, 0);
-                controls.update();
+                if (currentModel) {
+                    fitCameraToObject(currentModel, 1.3);
+                } else {
+                    camera.position.set(0, 0, 8);
+                    controls.target.set(0, 0, 0);
+                    controls.update();
+                }
             });
         }
     });
