@@ -1,0 +1,353 @@
+{
+  "version": 1,
+  "tutorUrl": "",
+  "notes": "Дополнительные модели кладутся в models и добавляются объектом в teeth. Отдельные слои заработают, если в GLB есть сетки с именами enamel, dentin, cementum, pulp, canals, periodontium, bone. Модели с пометкой dundee: University of Dundee, School of Dentistry, CC BY 4.0.",
+  "layers": {
+    "enamel": "",
+    "dentin": "",
+    "cementum": "",
+    "pulp": "",
+    "canals": "",
+    "periodontium": "",
+    "bone": ""
+  },
+  "primary": {},
+  "pathology": {},
+  "preparation": {},
+  "radiographs": {},
+  "arches": {
+    "upper": "",
+    "lower": ""
+  },
+  "teeth": [
+    {
+      "id": "m36",
+      "file": "mandibular_first_molar.glb",
+      "short": "Моляр н/ч",
+      "title": "Нижний первый моляр",
+      "fdi": "36",
+      "mirrorFdi": "46",
+      "crownDown": false,
+      "axes": {
+        "facial": [1, 0, 0],
+        "mesial": [0, 0, 1],
+        "occlusal": [0, 1, 0],
+        "facialName": "Вестибулярная",
+        "oralName": "Язычная"
+      },
+      "landmarks": [
+        { "name": "Медиальный щечный бугорок", "pos": [0.153, 1.182, 0.382], "nudge": [1.2, 0.72, 0.2] },
+        { "name": "Дистальный щечный бугорок", "pos": [0.332, 1.25, -0.005], "nudge": [1.45, 0, 0] },
+        { "name": "Дистальный бугорок", "pos": [0.346, 1.204, -0.378], "nudge": [1.15, -0.6, -0.1] },
+        { "name": "Медиальный язычный бугорок", "pos": [-0.59, 1.195, 0.052], "nudge": [-1.15, 0.65, 0.05] },
+        { "name": "Дистальный язычный бугорок", "pos": [-0.32, 1.171, -0.437], "nudge": [-1.35, -0.02, -0.05] },
+        { "name": "Медиальная ямка", "pos": [-0.22, 0.912, 0.225], "nudge": [0.32, 1.14, 0.08] },
+        { "name": "Дистальная ямка", "pos": [-0.11, 0.942, -0.141], "nudge": [-1.2, -0.5, -0.05] },
+        { "name": "Шейка зуба", "pos": [0.739, 0.4, -0.011], "nudge": [0.85, -0.4, 0.12] },
+        { "name": "Эмалево-цементная граница", "pos": [-0.663, 0.4, 0.083], "nudge": [-0.85, -0.5, 0.1] },
+        { "name": "Корень", "pos": [0.204, -1.25, 0.004], "nudge": [0.2, -0.48, 0.12] }
+      ]
+    },
+    {
+      "id": "m32",
+      "file": "mandibular_left_central_incisor.glb",
+      "short": "Резец",
+      "title": "Нижний резец",
+      "fdi": "32",
+      "crownDown": false,
+      "caption": "Узел исходной сетки называется LL2: в FDI это нижний левый боковой резец, зуб 32.",
+      "axes": {
+        "facial": [0, 0, 1],
+        "mesial": [-1, 0, 0],
+        "occlusal": [0, 1, 0],
+        "facialName": "Губная",
+        "oralName": "Язычная"
+      },
+      "landmarks": [
+        { "name": "Режущий край", "pos": [0.073, 1.25, 0.32], "nudge": [0, 0.55, 0.05] },
+        { "name": "Медиальный угол", "pos": [-0.331, 1.069, 0.386], "nudge": [-0.95, 0.28, 0.08] },
+        { "name": "Дистальный угол", "pos": [0.332, 1.051, 0.227], "nudge": [0.95, 0.22, 0.05] },
+        { "name": "Язычный бугорок", "pos": [-0.097, 0.288, -0.359], "nudge": [-0.9, 0.05, -0.15] },
+        { "name": "Шейка зуба", "pos": [-0.007, 0.369, 0.499], "nudge": [0.9, -0.05, 0.15] },
+        { "name": "Корень", "pos": [-0.013, -1.25, -0.49], "nudge": [0.15, -0.42, 0.1] }
+      ]
+    },
+    {
+      "id": "m23",
+      "file": "maxillary_canine.glb",
+      "short": "Клык",
+      "title": "Верхний клык",
+      "fdi": "23",
+      "mirrorFdi": "13",
+      "crownDown": true,
+      "axes": {
+        "facial": [0, 0, 1],
+        "mesial": [1, 0, 0],
+        "occlusal": [0, 1, 0],
+        "facialName": "Губная",
+        "oralName": "Нёбная"
+      },
+      "landmarks": [
+        { "name": "Режущий бугорок", "pos": [0.045, 1.25, -0.117], "nudge": [0, 0.55, 0] },
+        { "name": "Медиальная фасетка", "pos": [0.244, 1.073, 0.012], "nudge": [1, 0.18, 0.05] },
+        { "name": "Дистальная фасетка", "pos": [-0.187, 0.986, -0.111], "nudge": [-1, 0.16, 0] },
+        { "name": "Язычный бугорок", "pos": [0.036, 0.485, -0.435], "nudge": [-0.85, -0.05, -0.25] },
+        { "name": "Шейка зуба", "pos": [-0.057, 0.257, 0.412], "nudge": [0.95, -0.05, 0.12] },
+        { "name": "Корень", "pos": [0.005, -1.25, 0.334], "nudge": [0.15, -0.42, 0.08] }
+      ]
+    },
+    {
+      "id": "m24",
+      "file": "maxillary_first_premolar.glb",
+      "short": "Премоляр в/ч",
+      "title": "Верхний первый премоляр",
+      "fdi": "24",
+      "mirrorFdi": "14",
+      "crownDown": true,
+      "axes": {
+        "facial": [1, 0, 0],
+        "mesial": [0, 0, -1],
+        "occlusal": [0, 1, 0],
+        "facialName": "Вестибулярная",
+        "oralName": "Нёбная"
+      },
+      "landmarks": [
+        { "name": "Щечный бугорок", "pos": [0.32, 1.25, -0.047], "nudge": [1.05, 0.35, 0] },
+        { "name": "Язычный бугорок", "pos": [-0.375, 1.108, 0.014], "nudge": [-1.05, 0.32, 0] },
+        { "name": "Медиальная ямка", "pos": [-0.037, 0.92, -0.094], "nudge": [-0.35, 1.05, -0.15] },
+        { "name": "Дистальная ямка", "pos": [0.068, 0.95, 0.257], "nudge": [1.15, 0.02, 0.15] },
+        { "name": "Шейка зуба", "pos": [0.557, 0.467, -0.024], "nudge": [0.75, -0.15, 0.15] },
+        { "name": "Корень", "pos": [0.177, -1.25, 0.092], "nudge": [0.2, -0.42, 0.1] }
+      ]
+    },
+    {
+      "id": "m34",
+      "file": "mandibular_first_premolar.glb",
+      "short": "Премоляр н/ч",
+      "title": "Нижний первый премоляр",
+      "fdi": "34",
+      "mirrorFdi": "44",
+      "crownDown": false,
+      "caption": "Узел исходной сетки L4: нижний первый премоляр. Анатомические оси этого файла ещё не размечены, поэтому поверхности названы по осям сцены."
+    },
+    {
+      "id": "m22",
+      "file": "maxillary_lateral_incisor.glb",
+      "short": "Резец в/ч",
+      "title": "Верхний боковой резец",
+      "fdi": "22",
+      "mirrorFdi": "12",
+      "crownDown": true,
+      "caption": "Узел исходной сетки UL2: верхний левый боковой резец, зуб 22."
+    },
+    {
+      "id": "m27",
+      "file": "maxillary_second_molar.glb",
+      "short": "Моляр 27",
+      "title": "Верхний второй моляр",
+      "fdi": "27",
+      "mirrorFdi": "17",
+      "crownDown": true,
+      "caption": "Узел исходной сетки UL7: верхний левый второй моляр, зуб 27."
+    },
+    {
+      "id": "m16",
+      "file": "maxillary_first_molar_with_cusp_of_carabelli.glb",
+      "short": "Моляр в/ч",
+      "title": "Верхний первый моляр",
+      "fdi": "16",
+      "crownDown": true,
+      "caption": "Скан верхнего первого моляра с бугорком Карабелли. Сторона в имени файла не указана: модель открывается как образец зубов 16 и 26, а не как измеренный зуб конкретной стороны."
+    },
+    {
+      "id": "m38",
+      "file": "mandibular_third_molar.glb",
+      "short": "Зуб 38",
+      "title": "Нижний третий моляр",
+      "fdi": "38",
+      "mirrorFdi": "48",
+      "crownDown": false,
+      "caption": "Узел исходной сетки LL8: зуб 38. Форма третьих моляров сильно различается у разных людей."
+    },
+    {
+      "id": "m21",
+      "file": "maxillary_left_central_incisor.glb",
+      "short": "Резец 21",
+      "title": "Верхний центральный резец",
+      "fdi": "21",
+      "mirrorFdi": "11",
+      "crownDown": true,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 21. Оси не размечены."
+    },
+    {
+      "id": "m31",
+      "file": "mandibular_central_incisor_31.glb",
+      "short": "Резец 31",
+      "title": "Нижний центральный резец",
+      "fdi": "31",
+      "mirrorFdi": "41",
+      "crownDown": false,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 31. Оси не размечены."
+    },
+    {
+      "id": "m33",
+      "file": "mandibular_left_canine.glb",
+      "short": "Клык н/ч",
+      "title": "Нижний клык",
+      "fdi": "33",
+      "mirrorFdi": "43",
+      "crownDown": false,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 33. Оси не размечены."
+    },
+    {
+      "id": "m25",
+      "file": "maxillary_second_premolar.glb",
+      "short": "Премоляр 25",
+      "title": "Верхний второй премоляр",
+      "fdi": "25",
+      "mirrorFdi": "15",
+      "crownDown": true,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 25. Оси не размечены."
+    },
+    {
+      "id": "m35",
+      "file": "mandibular_left_second_premolar.glb",
+      "short": "Премоляр 35",
+      "title": "Нижний второй премоляр",
+      "fdi": "35",
+      "mirrorFdi": "45",
+      "crownDown": false,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 35. Оси не размечены."
+    },
+    {
+      "id": "m37",
+      "file": "mandibular_second_molar.glb",
+      "short": "Моляр 37",
+      "title": "Нижний второй моляр",
+      "fdi": "37",
+      "mirrorFdi": "47",
+      "crownDown": false,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 37. Оси не размечены."
+    },
+    {
+      "id": "m28",
+      "file": "maxillary_third_molar.glb",
+      "short": "Зуб 28",
+      "title": "Верхний третий моляр",
+      "fdi": "28",
+      "mirrorFdi": "18",
+      "crownDown": true,
+      "caption": "Учебная модель University of Dundee, School of Dentistry, CC BY 4.0. Зуб 28. Форма третьих моляров изменчива. Оси не размечены."
+    },
+    {
+      "id": "p61",
+      "file": "primary_upper_left_central_incisor_61.glb",
+      "short": "61",
+      "title": "Молочный верхний центральный резец",
+      "fdi": "61",
+      "mirrorFdi": "51",
+      "dentition": "primary",
+      "crownDown": true,
+      "caption": "Молочный зуб 61. University of Dundee, School of Dentistry, CC BY 4.0."
+    },
+    {
+      "id": "p62",
+      "file": "primary_upper_left_lateral_incisor_62.glb",
+      "short": "62",
+      "title": "Молочный верхний боковой резец",
+      "fdi": "62",
+      "mirrorFdi": "52",
+      "dentition": "primary",
+      "crownDown": true,
+      "caption": "Молочный зуб 62. University of Dundee, School of Dentistry, CC BY 4.0."
+    },
+    {
+      "id": "p63",
+      "file": "primary_upper_left_canine_63.glb",
+      "short": "63",
+      "title": "Молочный верхний клык",
+      "fdi": "63",
+      "mirrorFdi": "53",
+      "dentition": "primary",
+      "crownDown": true,
+      "caption": "Молочный зуб 63. University of Dundee, School of Dentistry, CC BY 4.0."
+    },
+    {
+      "id": "p64",
+      "file": "primary_upper_left_first_molar_64.glb",
+      "short": "64",
+      "title": "Молочный верхний первый моляр",
+      "fdi": "64",
+      "mirrorFdi": "54",
+      "dentition": "primary",
+      "crownDown": true,
+      "caption": "Молочный зуб 64. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+    },
+    {
+      "id": "p65",
+      "file": "primary_upper_left_second_molar_65.glb",
+      "short": "65",
+      "title": "Молочный верхний второй моляр",
+      "fdi": "65",
+      "mirrorFdi": "55",
+      "dentition": "primary",
+      "crownDown": true,
+      "caption": "Молочный зуб 65. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+    },
+    {
+      "id": "p71",
+      "file": "primary_lower_left_central_incisor_71.glb",
+      "short": "71",
+      "title": "Молочный нижний центральный резец",
+      "fdi": "71",
+      "mirrorFdi": "81",
+      "dentition": "primary",
+      "crownDown": false,
+      "caption": "Молочный зуб 71. University of Dundee, School of Dentistry, CC BY 4.0."
+    },
+    {
+      "id": "p72",
+      "file": "primary_lower_left_lateral_incisor_72.glb",
+      "short": "72",
+      "title": "Молочный нижний боковой резец",
+      "fdi": "72",
+      "mirrorFdi": "82",
+      "dentition": "primary",
+      "crownDown": false,
+      "caption": "Молочный зуб 72. University of Dundee, School of Dentistry, CC BY 4.0."
+    },
+    {
+      "id": "p73",
+      "file": "primary_lower_left_canine_73.glb",
+      "short": "73",
+      "title": "Молочный нижний клык",
+      "fdi": "73",
+      "mirrorFdi": "83",
+      "dentition": "primary",
+      "crownDown": false,
+      "caption": "Молочный зуб 73. University of Dundee, School of Dentistry, CC BY 4.0."
+    },
+    {
+      "id": "p74",
+      "file": "primary_lower_left_first_molar_74.glb",
+      "short": "74",
+      "title": "Молочный нижний первый моляр",
+      "fdi": "74",
+      "mirrorFdi": "84",
+      "dentition": "primary",
+      "crownDown": false,
+      "caption": "Молочный зуб 74. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+    },
+    {
+      "id": "p75",
+      "file": "primary_lower_left_second_molar_75.glb",
+      "short": "75",
+      "title": "Молочный нижний второй моляр",
+      "fdi": "75",
+      "mirrorFdi": "85",
+      "dentition": "primary",
+      "crownDown": false,
+      "caption": "Молочный зуб 75. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+    }
+  ]
+}

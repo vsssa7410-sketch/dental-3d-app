@@ -22,16 +22,89 @@ function readLocal(userId) {
         const raw = localStorage.getItem(keyFor(userId));
         if (!raw) return empty();
         const data = JSON.parse(raw);
-        return { ...empty(), ...data };
+        return normalize(data);
     } catch (error) {
         console.warn(error);
         return empty();
     }
 }
 
+function normalize(data) {
+    const base = empty();
+    const source = data && typeof data === 'object' ? data : {};
+    return {
+        ...base,
+        ...source,
+        teeth: source.teeth && typeof source.teeth === 'object' ? source.teeth : {},
+        structures: source.structures && typeof source.structures === 'object' ? source.structures : {},
+        modules: source.modules && typeof source.modules === 'object' ? source.modules : {},
+        exams: Array.isArray(source.exams) ? source.exams : [],
+        mistakes: Array.isArray(source.mistakes) ? source.mistakes : []
+    };
+}
+
+function mergeProgress(local, remote) {
+    const a = normalize(local);
+    const b = normalize(remote);
+    const teeth = { ...a.teeth };
+    Object.entries(b.teeth).forEach(([id, tooth]) => {
+        const prev = teeth[id] || { opens: 0, structures: [] };
+        const structures = [...new Set([...(prev.structures || []), ...(tooth.structures || [])])];
+        teeth[id] = { opens: Math.max(prev.opens || 0, tooth.opens || 0), structures };
+    });
+    const structures = { ...a.structures };
+    Object.entries(b.structures).forEach(([id, count]) => {
+        structures[id] = Math.max(structures[id] || 0, count || 0);
+    });
+    const modules = { ...a.modules };
+    Object.entries(b.modules).forEach(([id, count]) => {
+        modules[id] = Math.max(modules[id] || 0, count || 0);
+    });
+    const exams = [];
+    const seenExam = new Set();
+    [...b.exams, ...a.exams].sort((left, right) => (right.at || 0) - (left.at || 0)).forEach((item) => {
+        const stamp = item.at || `${item.score}-${item.total}`;
+        if (seenExam.has(stamp)) return;
+        seenExam.add(stamp);
+        exams.push(item);
+    });
+    const mistakes = [];
+    const seenMistake = new Set();
+    [...b.mistakes, ...a.mistakes].forEach((item) => {
+        if (!item?.id || seenMistake.has(item.id)) return;
+        seenMistake.add(item.id);
+        mistakes.push(item);
+    });
+    return {
+        v: 1,
+        teeth,
+        structures,
+        modules,
+        exams: exams.slice(0, 12),
+        mistakes: mistakes.slice(0, 30),
+        correct: Math.max(a.correct || 0, b.correct || 0),
+        answered: Math.max(a.answered || 0, b.answered || 0)
+    };
+}
+
+function fitCloud(data) {
+    const copy = normalize(JSON.parse(JSON.stringify(data)));
+    let payload = JSON.stringify(copy);
+    while (payload.length >= 4000 && (copy.exams.length > 1 || copy.mistakes.length > 1)) {
+        if (copy.exams.length > 1) copy.exams.pop();
+        else copy.mistakes.pop();
+        payload = JSON.stringify(copy);
+    }
+    return payload.length < 4000 ? payload : null;
+}
+
+function cloudReady(tg) {
+    return Boolean(tg?.CloudStorage && tg.isVersionAtLeast?.('6.9'));
+}
+
 function cloudGet(tg, key) {
     return new Promise((resolve) => {
-        if (!tg?.CloudStorage?.getItem) {
+        if (!cloudReady(tg)) {
             resolve(null);
             return;
         }
@@ -44,7 +117,7 @@ function cloudGet(tg, key) {
 
 function cloudSet(tg, key, value) {
     return new Promise((resolve) => {
-        if (!tg?.CloudStorage?.setItem) {
+        if (!cloudReady(tg)) {
             resolve(false);
             return;
         }
@@ -59,14 +132,16 @@ export async function loadProgress(tg, userId) {
     let data = readLocal(userId);
     try {
         const remote = await cloudGet(tg, key);
-        if (remote) {
-            const parsed = JSON.parse(remote);
-            if ((parsed.answered || 0) >= (data.answered || 0)) data = { ...empty(), ...parsed };
-        }
+        if (remote) data = mergeProgress(data, JSON.parse(remote));
     } catch (error) {
         console.warn(error);
     }
     memory.set(key, data);
+    try {
+        localStorage.setItem(key, JSON.stringify(data));
+    } catch (error) {
+        console.warn(error);
+    }
     return data;
 }
 
@@ -78,8 +153,8 @@ export async function saveProgress(tg, userId, data) {
     } catch (error) {
         console.warn(error);
     }
-    const payload = JSON.stringify(data);
-    if (payload.length < 4000) await cloudSet(tg, key, payload);
+    const payload = fitCloud(data);
+    if (payload) await cloudSet(tg, key, payload);
 }
 
 export function markModule(data, id) {
