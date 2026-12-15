@@ -4,7 +4,7 @@ import {
     describeLandmark, fdiInfo, permanentRows, primaryRows, curriculumAnswer, searchCards
 } from './content.js?v=20261214e';
 import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './progress.js';
-import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam } from './exam.js?v=20261215z';
+import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam, readingSession, readingPool, dossierQuestion, marginQuestion } from './exam.js?v=20261216h';
 import { icon } from './js/icons.js';
 import { ring, timerRing } from './js/ui.js';
 import { SYSTEMS, systemById } from './js/systems.js?v=20261216e';
@@ -13,6 +13,7 @@ import {
     STRUCTURE_FIELDS, TOOTH_FIELDS, loadEdits, saveEdits, countEdits, applyEdits, patchFromDraft, writeEntry, downloadManifest
 } from './js/admin.js?v=20261216f';
 import { askTutor, setGeminiKey, setTutorConsent, tutorNote, tutorStatus } from './js/tutor.js?v=20261216d';
+import { createPlate } from './js/plate.js?v=20261216j';
 
 const panel = document.getElementById('panel');
 const viewerEl = document.getElementById('viewer');
@@ -22,6 +23,37 @@ const captionEl = document.getElementById('caption');
 const titleEl = document.getElementById('title');
 const eyebrowEl = document.getElementById('eyebrow');
 const backBtn = document.getElementById('backBtn');
+const plateHost = document.getElementById('plateHost');
+const STUDY_LINE = 'Атлас разбирает учебный пример и не ставит диагноз.';
+const DOSSIER_STAGES = [
+    { id: 'spot', title: 'Пятно в эмали', tissue: 'Эмаль', lesion: 'caries-initial', stage: 1 },
+    { id: 'dentin', title: 'Дентин', tissue: 'Дентин', lesion: 'caries-medium', stage: 2 },
+    { id: 'cavity', title: 'Глубокая полость', tissue: 'Дентин полости', lesion: 'caries-deep', stage: 2 },
+    { id: 'pulp', title: 'Близко к пульпе', tissue: 'Дентин у пульпы', lesion: 'caries-deep', stage: 3 }
+];
+const DOSSIER_MARKS = [
+    ['caries-medium', 'Кариес'],
+    ['fracture', 'Скол'],
+    ['wedge', 'Клин'],
+    ['apical', 'Очаг у верхушки'],
+    ['wear', 'Стираемость']
+];
+const MARGIN_PAIR = [
+    ['chamfer', 'shoulder'],
+    ['bevel', 'knife']
+];
+const NAV_INDEX = [
+    ['anatomy', 'Анатомия человека', 'Anatomia humana'],
+    ['systems', 'Системы органов', 'Systemata organorum'],
+    ['histology', 'Гистология', 'Histologia'],
+    ['neuro', 'Нейроанатомия', 'Neuroanatomia'],
+    ['physiology', 'Физиология', 'Physiologia'],
+    ['clinical', 'Клиническая анатомия', 'Anatomia clinica'],
+    ['tutor', 'Преподаватель', 'Praeceptor'],
+    ['exam', 'Тестирование', 'Examen'],
+    ['favorites', 'Избранное', 'Electa'],
+    ['progress', 'Прогресс обучения', 'Progressus']
+];
 
 const telegram = initTelegram();
 const state = {
@@ -45,6 +77,26 @@ const state = {
     prepValue: 0.7,
     occlusionId: OCCLUSION[0].id,
     radioId: RADIOLOGY[0].id,
+    radioType: 'panoramic',
+    plateId: '',
+    plateLabels: true,
+    plateQuiz: '',
+    plateOrder: -1,
+    plateNegative: false,
+    plateBright: 1,
+    plateContrast: 1,
+    plateCompare: false,
+    plateRuler: false,
+    dossierStage: 0,
+    dossierLoupe: false,
+    dossierCut: false,
+    dossierProbe: false,
+    dossierFork: '',
+    marginPos: 0.42,
+    marginQuiz: false,
+    marginPick: '',
+    faultPick: '',
+    faultShown: true,
     primaryIndex: 0,
     showPrimaryModel: false,
     explain: false,
@@ -78,6 +130,8 @@ let catalogFile = { teeth: [], structures: [] };
 let catalogEdits = { structures: {}, teeth: {} };
 let missingModels = new Set();
 const heavyReady = new Set();
+let plates = [];
+let plateApi = null;
 let heavyPending = '';
 let glLost = false;
 let progress = null;
@@ -144,7 +198,7 @@ function startClock() {
 }
 
 function wants3d() {
-    if (['anatomy', 'layers', 'section', 'occlusion', 'pathology', 'radio', 'prep'].includes(state.moduleId)) return true;
+    if (['anatomy', 'layers', 'section', 'occlusion', 'pathology', 'prep'].includes(state.moduleId)) return true;
     if (state.moduleId === 'exam') return Boolean(examSession && currentQuestion(examSession));
     if (state.moduleId === 'formula') return state.showFormulaModel;
     if (state.moduleId === 'primary') return state.showPrimaryModel;
@@ -182,12 +236,59 @@ function openHeavyGate(entry) {
 function show3d(on) {
     viewerEl.hidden = !on;
     toolsEl.hidden = !on;
+    plateHost.hidden = true;
+    document.getElementById('canvasHost').hidden = false;
     document.querySelector('.app')?.classList.toggle('live', on);
     if (!on) {
         closeHeavyGate();
         closeGlNote();
     }
     if (on) requestAnimationFrame(() => viewer?.resize());
+}
+
+function showFilm() {
+    viewerEl.hidden = false;
+    toolsEl.hidden = true;
+    plateHost.hidden = false;
+    document.getElementById('canvasHost').hidden = true;
+    document.querySelector('.app')?.classList.add('live');
+    closeHeavyGate();
+    closeGlNote();
+}
+
+function platesOf(type) {
+    return plates.filter((item) => item.type === type);
+}
+
+function currentPlate() {
+    const list = platesOf(state.radioType);
+    return list.find((item) => item.id === state.plateId) || list[0] || null;
+}
+
+function ensurePlate() {
+    if (!plateApi) plateApi = createPlate(plateHost, {
+        onSeen(plate) {
+            if (!progress) return;
+            markStructure(progress, plate.fdi ? `fdi-${plate.fdi}` : 'film', plate.id);
+            persist();
+        },
+        onPoint(plate, point) {
+            if (state.plateQuiz) {
+                const correct = point.id === state.plateQuiz;
+                plateApi.flash(point.id, correct ? 'good' : 'bad');
+                state.answer = correct
+                    ? `Узнано: ${point.label}.`
+                    : `Это «${point.label}». Искали другую точку.`;
+                state.plateQuiz = '';
+                refresh({ keepScroll: true });
+                return;
+            }
+            state.answer = point.label;
+            const note = document.getElementById('plateNote');
+            if (note) note.textContent = point.label;
+        }
+    });
+    return plateApi;
 }
 
 const FAV_KEY = 'medatlas-favorites';
@@ -425,16 +526,16 @@ function syncCurtain(ratio) {
 function syncViewerChrome() {
     const el = document.getElementById('viewer');
     if (!el) return;
-    const xray = state.moduleId === 'radio' || (state.moduleId === 'pathology' && state.pathXray);
+    const xray = state.moduleId === 'pathology' && state.pathXray;
     el.classList.toggle('is-xray', xray);
-    el.dataset.frame = state.moduleId === 'radio' ? state.radioId : '';
+    el.classList.toggle('film-mode', state.moduleId === 'radio');
+    el.dataset.frame = '';
     const tag = document.getElementById('filmTag');
     if (!tag) return;
     if (state.moduleId === 'radio') {
-        const lesson = RADIOLOGY.find((item) => item.id === state.radioId) || RADIOLOGY[0];
-        const finding = PATHOLOGY.find((item) => item.id === state.radioFinding);
-        tag.hidden = false;
-        tag.textContent = finding ? `${lesson.badge || lesson.title} · ${finding.title}` : (lesson.badge || lesson.title);
+        const plate = currentPlate();
+        tag.hidden = !plate;
+        tag.textContent = plate ? plate.caption : '';
     } else if (state.moduleId === 'pathology') {
         const lesson = PATHOLOGY.find((item) => item.id === state.pathologyId) || PATHOLOGY[0];
         tag.hidden = false;
@@ -639,6 +740,7 @@ function header() {
         eyebrowEl.textContent = 'MEDSTUDY';
     }
     const home = state.moduleId === 'home';
+    document.querySelector('.app')?.classList.toggle('home', home);
     backBtn.hidden = home;
     telegram.setBackVisible?.(!home);
     const current = navCurrent();
@@ -822,6 +924,34 @@ function findHits(query) {
             }, [{ via: 'title', value: mark.name }]);
         });
     });
+    plates.forEach((plate) => {
+        add({
+            kind: 'plate',
+            plateId: plate.id,
+            title: plate.caption,
+            meta: plate.type
+        }, [
+            { via: 'title', value: plate.caption },
+            { via: 'fdi', value: plate.fdi },
+            { via: 'type', value: plate.type }
+        ]);
+    });
+    DOSSIER_STAGES.forEach((stage, index) => {
+        add({
+            kind: 'stage',
+            stage: index,
+            title: stage.title,
+            meta: 'стадия досье'
+        }, [{ via: 'title', value: stage.title }]);
+    });
+    MARGIN_TYPES.forEach((item) => {
+        add({
+            kind: 'margin',
+            marginId: item.id,
+            title: item.title,
+            meta: 'уступ'
+        }, [{ via: 'title', value: item.title }]);
+    });
     (manifest.structures || []).forEach((item) => {
         if (missingModels.has(item.file)) return;
         const system = systemById(item.system);
@@ -883,6 +1013,25 @@ function openFind(hit) {
         showSystem(hit.systemId);
         return;
     }
+    if (hit.kind === 'plate') {
+        state.moduleId = 'radio';
+        state.plateId = hit.plateId;
+        const plate = plates.find((item) => item.id === hit.plateId);
+        if (plate) state.radioType = plate.type;
+        return;
+    }
+    if (hit.kind === 'stage') {
+        state.moduleId = 'pathology';
+        state.dossierStage = hit.stage;
+        const stage = DOSSIER_STAGES[hit.stage];
+        if (stage) state.pathologyId = stage.lesion;
+        return;
+    }
+    if (hit.kind === 'margin') {
+        state.moduleId = 'prep';
+        state.prepId = 'margin';
+        return;
+    }
     if (hit.kind === 'tooth' || hit.kind === 'landmark') {
         state.systemId = 'dental';
         state.toothId = hit.toothId;
@@ -928,25 +1077,18 @@ function systemLine(item) {
 function renderHome() {
     const ready = SYSTEMS.filter((item) => systemHasModel(item)).length;
     return `<form id="findForm" class="ask find" role="search">
-      <input id="atlasSearch" type="search" maxlength="80" placeholder="Название, латынь или английский, если записан" value="${esc(state.query)}" autocomplete="off" enterkeyhint="search" aria-label="Поиск по записанным названиям">
+      <input id="atlasSearch" type="search" maxlength="80" placeholder="Зуб, кадр, стадия, уступ" value="${esc(state.query)}" autocomplete="off" enterkeyhint="search" aria-label="Поиск">
     </form>
     <div id="searchHits" hidden></div>
     <div id="homeCatalog">
-      <section class="hero">
+      <div class="home-top">
         <div>
-          <p class="kicker">Med Atlas Pro</p>
-          <h2>Med Atlas Pro</h2>
-          <p class="lead">В 3D уже открываются зубы, скелет, сердце и дыхание. Остальные системы ждут свой файл и сцену не запускают. Разделы собраны в нижней ленте.</p>
-          <div class="hero-actions">
-            <button type="button" class="btn primary" data-act="nav" data-id="anatomy">Анатомия</button>
-            <button type="button" class="btn" data-act="nav" data-id="systems">Системы</button>
-            <button type="button" class="btn" data-act="admin">Правка каталога</button>
-          </div>
+          <p class="home-line">В 3D уже открываются зубы, скелет, сердце и дыхание.</p>
         </div>
         ${ring(Math.round((ready / SYSTEMS.length) * 100), `С 3D-моделями ${ready} из ${SYSTEMS.length} систем`)}
-      </section>
-    </div>
-    ${foot()}`;
+      </div>
+      <nav class="index" aria-label="Разделы">${NAV_INDEX.map(([id, title, latin]) => `<button type="button" data-act="nav" data-id="${id}"><b>${title}</b><small>${latin}</small></button>`).join('')}</nav>
+    </div>`;
 }
 
 function renderSystems() {
@@ -1103,7 +1245,7 @@ function renderLayers() {
         <input id="explodeRange" class="slider" type="range" min="0" max="1" step="0.01" value="${state.explode}">
       </label>` : ''}
       <div class="core">${bands}</div>
-      ${hasMesh ? `<div class="wrap"><button type="button" data-act="isolate" data-id="${tissue.id}">Оставить только этот слой</button><button type="button" data-act="isolate" data-id="">Показать все слои</button></div>` : `<p class="note">В файле ${esc(entry?.file || '')} нет отдельной сетки «${esc(tissue.title)}». Ползунки режут и делают прозрачной наружную поверхность. Цветные кнопки выбирают уровень и камеру.</p>`}
+      ${hasMesh ? `<div class="wrap"><button type="button" data-act="isolate" data-id="${tissue.id}">Оставить только этот слой</button><button type="button" data-act="isolate" data-id="">Показать все слои</button></div>` : `<p class="note">В файле ${esc(entry?.file || '')} нет отдельной сетки «${esc(tissue.title)}». Ползунок меняет оболочку скана и не называется гистологическим срезом.</p>`}
       ${infoCard(tissue)}${foot()}`;
 }
 
@@ -1212,57 +1354,74 @@ function renderPrimary() {
 }
 
 function renderPathology() {
+    const stage = DOSSIER_STAGES[state.dossierStage] || DOSSIER_STAGES[0];
     const item = PATHOLOGY.find((lesson) => lesson.id === state.pathologyId) || PATHOLOGY[0];
-    const depthIndex = LESION_DEPTH.findIndex(([id]) => id === item.id);
-    const rest = PATHOLOGY.filter((lesson) => !LESION_DEPTH.some(([id]) => id === lesson.id));
-    return `<p class="lead">Поражение вырезано на скане: пятно, полость, скол, клин или очаг у верхушки. Стадия меняет размер. Середина ползунка ставит норму слева и поражение справа.</p>
-      <div class="depth" role="list">${LESION_DEPTH.map(([id, label], index) => `<button type="button" class="depth-step ${id === item.id ? 'on' : ''} ${depthIndex > index ? 'done' : ''}" data-act="pathology" data-id="${id}"><b>${index + 1}</b><span>${label}</span></button>`).join('')}</div>
-      <div class="chips">${rest.map((lesson) => `<button type="button" class="chip ${lesson.id === item.id ? 'on' : ''}" data-act="pathology" data-id="${lesson.id}">${esc(lesson.title)}</button>`).join('')}</div>
-      <label>Стадия <span id="stageReadout">${state.lesionStage}</span>
-        <input id="stageRange" class="slider" type="range" min="0" max="3" step="1" value="${state.lesionStage}">
-      </label>
-      <label>Поражение <input id="compareRange" class="slider" type="range" min="0.08" max="0.92" step="0.01" value="${state.compare}" aria-label="Сравнение нормы и поражения"> Норма</label>
+    const fork = state.dossierFork;
+    return `<p class="study-line">${STUDY_LINE}</p>
+      <p class="lead">Досье зуба ${esc(tooth()?.fdi || '')}. Кольцо меняет размер очага на этом скане.</p>
+      <div class="depth" role="list">${DOSSIER_STAGES.map((step, index) => `<button type="button" class="depth-step ${index === state.dossierStage ? 'on' : ''}" data-act="dossier-stage" data-id="${index}"><b>${index + 1}</b><span>${esc(step.title)}</span></button>`).join('')}</div>
+      <p>Ткань: ${esc(stage.tissue)}.</p>
+      <div class="chips">${DOSSIER_MARKS.map(([id, title]) => `<button type="button" class="chip ${id === state.pathologyId ? 'on' : ''}" data-act="pathology" data-id="${id}">${esc(title)}</button>`).join('')}</div>
       <div class="wrap">
-        <button type="button" data-act="path-xray" aria-pressed="${state.pathXray}">${state.pathXray ? 'Обычный свет' : 'Смотреть в рентген-режиме'}</button>
+        <button type="button" data-act="dossier-loupe" aria-pressed="${state.dossierLoupe}">Лупа</button>
+        <button type="button" data-act="dossier-cut" aria-pressed="${state.dossierCut}">Срез</button>
+        <button type="button" data-act="dossier-probe">Зонд</button>
+        <button type="button" data-act="dossier-fork">Развилка</button>
+        <button type="button" data-act="path-xray" aria-pressed="${state.pathXray}">${state.pathXray ? 'Обычный свет' : 'Плотность на скане'}</button>
       </div>
+      ${state.pathXray ? '<p class="note">Схема плотности, не рентгенограмма.</p>' : ''}
+      ${state.dossierProbe ? `<p>Зонд: ${esc(stage.tissue)}. Сетка на слои не сегментирована.</p>` : ''}
+      ${state.dossierCut ? `<div class="dicom"><canvas id="sliceView" width="320" height="320" aria-label="Срез через очаг"></canvas></div>` : ''}
+      ${fork ? `<div class="stack">
+        <p>Три похожих учебных состояния. Выберите одно.</p>
+        ${(fork.options || []).map((option) => `<button type="button" data-act="fork-pick" data-id="${option.id}">${esc(option.text)}</button>`).join('')}
+        ${fork.result ? `<p>${esc(fork.result)}</p>` : ''}
+      </div>` : ''}
       <article class="card"><h3>${esc(item.title)}</h3>
-        <p><b>Ткани.</b> ${esc(item.tissue)}</p>
-        <p><b>Область.</b> ${esc(item.area)}</p>
-        <p><b>Механизм.</b> ${esc(item.mechanism)}</p>
-        <p><b>Клиника.</b> ${esc(item.clinical)}</p>
-        <p><b>Диагностика.</b> ${esc(item.diagnosis)}</p>
-        <p><b>Отличия.</b> ${esc(item.differential)}</p>
-        <p><b>Принцип лечения.</b> ${esc(item.treatment)}</p>
-        <p class="note">Сводка по учебным описаниям кариеса, пульпита и некариозных поражений. Источники: ВОЗ, Oral health; MSD Manual, Caries. Это не цитата клинической рекомендации и не диагноз.</p>
+        <p>${esc(item.area)}</p>
+        <p>${esc(item.clinical)}</p>
+        <p class="note">${esc(item.differential)}</p>
       </article>${foot()}`;
 }
 
 function renderRadio() {
-    const item = RADIOLOGY.find((lesson) => lesson.id === state.radioId) || RADIOLOGY[0];
-    const densities = [
-        ['#f7f4ee', 'Эмаль'],
-        ['#d9c7ae', 'Дентин'],
-        ['#cbb896', 'Цемент'],
-        ['#efeae2', 'Lamina dura'],
-        ['#1c2128', 'Пульпа, канал, воздух'],
-        ['#2a241c', 'Очаг просветления']
-    ];
-    const finding = PATHOLOGY.find((lesson) => lesson.id === state.radioFinding);
-    return `<p class="lead">Симулятор просмотра. Шейдер показывает толщину оболочки, а не настоящие плотности. Учебная визуализация, не снимок пациента.</p>
-      <div class="chips">${RADIOLOGY.map((lesson) => `<button type="button" class="chip ${lesson.id === item.id ? 'on' : ''}" data-act="radio" data-id="${lesson.id}">${esc(lesson.title)}</button>`).join('')}</div>
-      <p class="lead">Находка на снимке</p>
-      <div class="chips">${RADIO_FINDINGS.map(([id, label]) => `<button type="button" class="chip ${id === state.radioFinding ? 'on' : ''}" data-act="radio-finding" data-id="${id}">${esc(label)}</button>`).join('')}</div>
-      ${finding ? `<p class="note">${esc(FILM_SIGN[finding.id] || '')}</p>` : ''}
-      <label>Экспозиция <span id="exposureReadout">${state.exposure.toFixed(2)}</span>
-        <input id="exposureRange" class="slider" type="range" min="0.45" max="2.1" step="0.01" value="${state.exposure}">
+    const types = [
+        ['periapical', 'Периапикальный'],
+        ['bitewing', 'Прикусной'],
+        ['panoramic', 'Панорамный'],
+        ['pair', 'Находка и соседний кадр']
+    ].filter(([id]) => platesOf(id).length);
+    const plate = currentPlate();
+    if (!types.length || !plate) {
+        return `<p class="study-line">${STUDY_LINE}</p><p class="lead">Открытой рентгенограммы в папке media нет.</p><button type="button" data-act="nav" data-id="clinical">К клинической анатомии</button>`;
+    }
+    const frames = platesOf(plate.type);
+    const steps = plate.read || [];
+    const orderLine = state.plateOrder >= 0 && steps[state.plateOrder] ? steps[state.plateOrder] : '';
+    const same = frames.filter((item) => item.id !== plate.id);
+    return `<p class="study-line">${STUDY_LINE}</p>
+      <div class="chips">${types.map(([id, title]) => `<button type="button" class="chip ${id === plate.type ? 'on' : ''}" data-act="radio-type" data-id="${id}">${title}</button>`).join('')}</div>
+      <div class="chips">${frames.map((item, index) => `<button type="button" class="chip ${item.id === plate.id ? 'on' : ''}" data-act="plate" data-id="${item.id}">Кадр ${index + 1}</button>`).join('')}</div>
+      <div class="wrap">
+        <button type="button" data-act="plate-labels" aria-pressed="${state.plateLabels}">${state.plateLabels ? 'Скрыть подписи' : 'Подписи'}</button>
+        <button type="button" data-act="plate-order">Порядок</button>
+        <button type="button" data-act="plate-quiz">Проверка</button>
+        ${same.length ? `<button type="button" data-act="plate-compare" aria-pressed="${state.plateCompare}">Сравнение</button>` : ''}
+        <button type="button" data-act="plate-negative" aria-pressed="${state.plateNegative}">Негатив</button>
+        <button type="button" data-act="plate-ruler" aria-pressed="${state.plateRuler}">Линейка</button>
+        ${plate.fdi ? `<button type="button" data-act="plate-tooth" data-id="${esc(plate.fdi)}">К зубу ${esc(plate.fdi)}</button>` : ''}
+      </div>
+      <label>Яркость <span id="brightReadout">${state.plateBright.toFixed(2)}</span>
+        <input id="plateBright" class="slider" type="range" min="0.4" max="1.8" step="0.02" value="${state.plateBright}">
       </label>
-      <label>3D <input id="radioSplit" class="slider" type="range" min="0.12" max="0.88" step="0.01" value="${state.radioSplit}" aria-label="Шторка между обычным видом и рентген-режимом"> Рентген</label>
-      <div class="wrap"><button type="button" data-act="shot">Сделать снимок</button></div>
-      ${state.shot ? `<figure class="plate"><img src="${state.shot}" alt="Учебная визуализация, стоп-кадр модели"><figcaption>Учебная визуализация. Не рентгенограмма пациента. ${esc(item.title)}.</figcaption></figure>` : ''}
-      <article class="card"><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p>
-        <div class="density">${densities.map(([color, label]) => `<span><i style="background:${color}"></i>${label}</span>`).join('')}</div>
-      </article>
-      <p class="note">Ключ плотностей описывает настоящий снимок. Картинка в окне — шейдер three.js по открытым примерам Fresnel. Отдельный файл рентгенограммы с проверенной открытой лицензией сюда не подложен.</p>${foot()}`;
+      <label>Контраст <span id="contrastReadout">${state.plateContrast.toFixed(2)}</span>
+        <input id="plateContrast" class="slider" type="range" min="0.6" max="1.8" step="0.02" value="${state.plateContrast}">
+      </label>
+      <p id="plateNote">${esc(orderLine || plate.caption)}</p>
+      ${state.plateQuiz ? `<p>Без подписей: нажмите точку «${esc(plate.points.find((point) => point.id === state.plateQuiz)?.label || '')}».</p>` : ''}
+      ${state.answer ? `<p>${esc(state.answer)}</p>` : ''}
+      <p class="note">${esc(plate.source)}. ${esc(plate.license)}.</p>
+      <ol class="list">${steps.map((line) => `<li>${esc(line)}</li>`).join('')}</ol>`;
 }
 
 function marginSvg(id) {
@@ -1275,22 +1434,67 @@ function marginSvg(id) {
     return `<svg class="margin-svg" viewBox="0 0 80 36" aria-hidden="true"><path d="${paths[id]}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 }
 
+function toothClass(entry) {
+    const code = String(entry?.fdi || '');
+    const pos = Number(code.slice(-1));
+    const primary = Number(code[0]) >= 5;
+    if (primary && (pos === 4 || pos === 5)) return 'молочный моляр';
+    if (pos <= 2) return 'резец';
+    if (pos === 3) return 'клык';
+    if (pos <= 5) return 'премоляр';
+    return 'моляр';
+}
+
 function renderPrep() {
+    const entry = tooth();
     const step = PREP_STEPS.find((item) => item.id === state.prepId) || PREP_STEPS[0];
-    return `<div class="grid">${PREP_STEPS.map((item) => `<button type="button" class="structure ${item.id === step.id ? 'on' : ''}" data-act="prep" data-id="${item.id}"><b>${esc(item.title)}</b></button>`).join('')}</div>
-      <article class="card"><h3>${esc(step.title)}</h3><p>${esc(step.text)}</p>
-        ${step.slider ? `<label>Уровень схематического среза <span id="prepReadout">${state.prepValue.toFixed(2)}</span><input id="prepRange" class="slider" type="range" min="-0.2" max="1.15" step="0.01" value="${state.prepValue}"></label>` : ''}
-      </article>
-      <div class="grid">${MARGIN_TYPES.map((item) => `<article class="card">${marginSvg(item.id)}<h3>${esc(item.title)}</h3><p>${esc(item.text)}</p></article>`).join('')}</div>
+    const heavyWait = entry?.heavy && !heavyReady.has(entry.id);
+    const left = state.marginPos < 0.5 ? 'chamfer' : 'bevel';
+    const right = state.marginPos < 0.5 ? 'shoulder' : 'knife';
+    const near = state.marginPos < 0.5 ? left : right;
+    const nearName = MARGIN_TYPES.find((item) => item.id === near);
+    const faults = [
+        ['undercut', 'Поднутрение'],
+        ['thin', 'Тонкий край'],
+        ['neck', 'Срез слишком близко к шейке']
+    ];
+    return `${toothChips(manifest.teeth)}
+      <p class="study-line">${STUDY_LINE}</p>
+      <p class="antique">Зуб ${esc(entry?.fdi || '')}</p>
+      <p class="lead">${esc(toothClass(entry))}. Скан на столе. Отдельного ролика этого класса с открытой лицензией в папке нет, поэтому кнопки «Смотреть» нет.</p>
+      ${heavyWait ? '<p>Сначала подтвердите загрузку скана. Ролик и скан до этого не начинаются.</p>' : ''}
+      <div class="index">${PREP_STEPS.map((item) => `<button type="button" class="${item.id === step.id ? 'on' : ''}" data-act="prep" data-id="${item.id}"><b>${esc(item.title)}</b></button>`).join('')}</div>
+      <article class="card"><h3>${esc(step.title)}</h3><p>${esc(step.text)}</p></article>
+      ${step.id === 'occlusal' ? `<p>Учебная толщина: 1,5–2 мм с жевательной поверхности, около 1–1,5 мм по стенке. Это ориентир, не замер сетки.</p>
+        <label>Схематический срез <span id="prepReadout">${state.prepValue.toFixed(2)}</span><input id="prepRange" class="slider" type="range" min="-0.2" max="1.15" step="0.01" value="${state.prepValue}"></label>` : ''}
+      ${step.id === 'margin' || step.id === 'compare' ? `<label>Нить уступа <span>${state.marginPos.toFixed(2)}</span>
+          <input id="marginRange" class="slider" type="range" min="0.08" max="0.92" step="0.01" value="${state.marginPos}">
+        </label>
+        <div class="thread" aria-hidden="true"><i style="left:${Math.round(state.marginPos * 100)}%"></i></div>
+        <div class="wrap">${marginSvg(left)}<span>Слева</span>${marginSvg(right)}<span>Справа</span></div>
+        <p>Чертёж ближе к нити: ${state.marginQuiz ? 'имя скрыто' : esc(nearName?.title || '')}. Отдельная коронка не моделируется.</p>
+        <button type="button" data-act="margin-quiz">${state.marginQuiz ? 'Имя скрыто' : 'Узнать уступ'}</button>
+        ${state.marginQuiz ? `<div class="stack">${MARGIN_TYPES.map((item) => `<button type="button" data-act="margin-pick" data-id="${item.id}">${esc(item.title)}</button>`).join('')}</div>` : ''}
+        ${state.marginPick ? `<p>${state.marginPick === near ? `Верно: ${esc(nearName?.title || '')}.` : 'Неверно. Слева и справа два разных контура, имя возвращается к нити.'}</p>` : ''}` : ''}
+      ${step.id === 'axial' ? `<div class="stack">
+          <p>${state.faultShown ? 'Пометка: поднутрение.' : 'Пометка погасла.'}</p>
+          ${faults.map(([id, title]) => `<button type="button" data-act="fault-pick" data-id="${id}">${esc(title)}</button>`).join('')}
+          ${state.faultPick ? `<p>${state.faultPick === 'undercut' ? 'Верно: стенка заходит под себя.' : 'Неверно. Верная пометка этого кадра — поднутрение.'}</p>` : ''}
+        </div>` : ''}
       ${foot()}`;
 }
 
 function renderExam() {
     if (!examSession) {
-        return `<p class="lead">Восемь вопросов, на каждый 45 секунд. Подпись скрыта, точка показывает место. Экзамен по зубам берёт только зубы с ориентирами. Экзамен по скелету отмечает кость точкой на её сетке.</p>
-          <div class="wrap"><button type="button" data-act="exam-start" data-id="teeth">Экзамен по зубам</button>
-          <button type="button" data-act="exam-start" data-id="skeletal">Экзамен по скелету</button>
-          ${progress.mistakes.length ? `<button type="button" data-act="exam-retry">Повторить ошибки (${progress.mistakes.length})</button>` : ''}</div>${foot()}`;
+        return `<p class="lead">На вопрос 45 секунд. Моляры 64, 65, 74 и 75 в экзамен по зубам не входят.</p>
+          <div class="index">
+            <button type="button" data-act="exam-start" data-id="teeth"><b>Экзамен по зубам</b><small>восемь вопросов</small></button>
+            <button type="button" data-act="exam-start" data-id="skeletal"><b>Экзамен по скелету</b><small>кость и точка</small></button>
+            <button type="button" data-act="exam-start" data-id="reading"><b>Чтение снимка</b><small>восемь вопросов</small></button>
+            <button type="button" data-act="exam-start" data-id="dossier"><b>Развилка досье</b><small>один вопрос</small></button>
+            <button type="button" data-act="exam-start" data-id="margin"><b>Уступ фантома</b><small>один вопрос</small></button>
+            ${progress.mistakes.length ? `<button type="button" data-act="exam-retry"><b>Повторить ошибки</b><small>${progress.mistakes.length}</small></button>` : ''}
+          </div>${foot()}`;
     }
     const question = currentQuestion(examSession);
     if (!question) {
@@ -1489,6 +1693,28 @@ function bindCycle(item) {
 }
 
 async function present(token) {
+    if (state.moduleId === 'radio') {
+        showFilm();
+        const plate = currentPlate();
+        if (!plate) return;
+        const partner = state.plateCompare
+            ? platesOf(plate.type).find((item) => item.id !== plate.id) || null
+            : null;
+        const api = ensurePlate();
+        await api.setPlate(plate, partner);
+        api.setView({
+            brightness: state.plateBright,
+            contrast: state.plateContrast,
+            negative: state.plateNegative,
+            labels: state.plateLabels,
+            quiz: Boolean(state.plateQuiz),
+            order: state.plateOrder,
+            curtain: state.plateCompare ? 0.5 : 1,
+            ruler: state.plateRuler
+        });
+        captionEl.textContent = plate.caption;
+        return;
+    }
     if (state.moduleId !== 'structure') viewer?.setCycle(null);
     if (!wants3d()) {
         show3d(false);
@@ -1567,45 +1793,38 @@ async function present(token) {
         return;
     }
     if (state.moduleId === 'pathology') {
-        const lesson = PATHOLOGY.find((item) => item.id === state.pathologyId) || PATHOLOGY[0];
-        const target = manifest.teeth.find((item) => item.id === lesson.view.toothId) || entry;
-        state.toothId = target.id;
-        await showEntry(target, {
+        const stage = DOSSIER_STAGES[state.dossierStage] || DOSSIER_STAGES[0];
+        const lesson = PATHOLOGY.find((item) => item.id === (state.pathologyId || stage.lesion)) || PATHOLOGY[0];
+        const shot = state.dossierLoupe
+            ? { camera: 'occlusal', distance: 1.7, lookAt: [0, 0.4, 0] }
+            : pathologyShot(lesson);
+        await showEntry(entry, {
             frame: true,
-            shot: pathologyShot(lesson),
+            shot,
             labels: 'off',
-            caption: `${lesson.title}. Учебная метка на здоровом скане, не отдельная модель болезни.`,
-            lesion: lesionSpec(lesson),
-            split: { ratio: state.compare, right: state.pathXray ? 'xray' : 'lesion' },
-            look: state.pathXray ? { mode: 'xray', exposure: state.exposure } : null
+            caption: state.pathXray
+                ? 'Схема плотности, не рентгенограмма.'
+                : `${lesson.title}. Учебная метка на скане зуба ${entry.fdi}.`,
+            lesion: lesionSpec(lesson, stage.stage),
+            clip: state.dossierCut ? { normal: [0, -1, 0], constant: 0.2 } : null,
+            look: state.pathXray ? { mode: 'xray', exposure: 1 } : null
         }, token);
-        return;
-    }
-    if (state.moduleId === 'radio') {
-        const lesson = RADIOLOGY.find((item) => item.id === state.radioId) || RADIOLOGY[0];
-        const finding = PATHOLOGY.find((item) => item.id === state.radioFinding);
-        const frame = radioFrame(lesson, finding);
-        const molar = manifest.teeth.find((item) => item.id === (finding?.view.toothId || 'm36'));
-        await showEntry(molar, {
-            frame: true,
-            shot: frame.shot,
-            clip: frame.clip,
-            caption: `Учебная визуализация. ${lesson.badge}${finding ? `. ${finding.title}` : ''}. Не рентгенограмма пациента.`,
-            lesion: lesionSpec(finding),
-            look: { mode: 'xray', exposure: state.exposure },
-            split: { ratio: state.radioSplit, right: 'xray' }
-        }, token);
+        if (state.dossierCut) paintSectionSlice();
         return;
     }
     if (state.moduleId === 'prep') {
         const step = PREP_STEPS.find((item) => item.id === state.prepId) || PREP_STEPS[0];
-        const molar = manifest.teeth.find((item) => item.id === 'm36');
-        const clip = step.slider ? { normal: [0, -1, 0], constant: state.prepValue } : step.clip;
-        await showEntry(molar, {
+        const clip = step.id === 'occlusal'
+            ? { normal: [0, -1, 0], constant: state.prepValue }
+            : step.clip;
+        const marks = entry?.landmarks || [];
+        await showEntry(entry, {
             frame: true,
-            camera: 'home',
+            camera: step.id === 'start' ? 'home' : 'occlusal',
             clip,
-            caption: 'Схема уровня снятия тканей на скане зуба 36, не клиническое препарирование'
+            landmark: step.id === 'start' && marks[0] ? marks[0].name : '',
+            labels: step.id === 'start' && marks.length ? 'selected' : 'off',
+            caption: `Фантом зуба ${entry.fdi}. ${step.title}. Не клиническое препарирование.`
         }, token);
         return;
     }
@@ -1624,6 +1843,26 @@ async function present(token) {
     if (state.moduleId === 'exam' && examSession) {
         const question = currentQuestion(examSession);
         if (!question) return;
+        if (question.type === 'film') {
+            showFilm();
+            const plate = plates.find((item) => item.id === question.plateId) || plates[0];
+            if (plate) {
+                const api = ensurePlate();
+                await api.setPlate(plate, null);
+                api.setView({
+                    labels: Boolean(examSession.answered),
+                    quiz: false,
+                    order: -1,
+                    curtain: 1,
+                    ruler: false,
+                    brightness: 1,
+                    contrast: 1,
+                    negative: false
+                });
+                captionEl.textContent = examSession.answered ? plate.caption : 'Прочитайте кадр и выберите ответ';
+            }
+            return;
+        }
         if (question.structureId) {
             const target = (manifest.structures || []).find((item) => item.id === question.structureId);
             if (!target) return;
@@ -1669,6 +1908,18 @@ function tutorCards() {
             text: `${info.anatomy || ''} ${info.clinical || ''} ${info.canals || ''} ${info.roots || ''}`
         });
     }
+    if (state.moduleId === 'radio') {
+        const plate = currentPlate();
+        if (plate) cards.push({ title: plate.caption, text: `${(plate.read || []).join(' ')} ${STUDY_LINE}` });
+    }
+    if (state.moduleId === 'prep') {
+        const step = PREP_STEPS.find((item) => item.id === state.prepId);
+        if (step) cards.push({ title: step.title, text: `${step.text} ${STUDY_LINE}` });
+    }
+    if (state.moduleId === 'pathology') {
+        const stage = DOSSIER_STAGES[state.dossierStage];
+        if (stage) cards.push({ title: stage.title, text: `${stage.tissue}. Сетка на слои не сегментирована. ${STUDY_LINE}` });
+    }
     if (state.moduleId === 'structure') {
         const item = structureFor(state.systemId);
         if (item) {
@@ -1698,10 +1949,31 @@ async function ask(question) {
 
 function openExam(retry, scope = 'teeth') {
     const kept = retry ? (examSession?.scope || 'teeth') : (scope || 'teeth');
+    if (!retry && kept === 'reading') {
+        examSession = readingSession(plates);
+        if (!examSession?.items?.length) {
+            examSession = null;
+            return;
+        }
+        startClock();
+        return;
+    }
+    if (!retry && kept === 'dossier') {
+        examSession = createSession([dossierQuestion()], { count: 1 });
+        examSession.scope = 'dossier';
+        startClock();
+        return;
+    }
+    if (!retry && kept === 'margin') {
+        examSession = createSession([marginQuestion()], { count: 1 });
+        examSession.scope = 'margin';
+        startClock();
+        return;
+    }
     const ids = retry ? progress.mistakes.map((item) => item.id) : null;
     const source = retry
-        ? examPool
-        : examPool.filter((item) => (scope === 'skeletal' ? item.structureId : !item.structureId));
+        ? [...examPool, ...readingPool(plates), dossierQuestion(), marginQuestion()]
+        : examPool.filter((item) => (scope === 'skeletal' ? item.structureId : !item.structureId && item.type !== 'film'));
     examSession = createSession(source, { count: 8, onlyIds: ids });
     if (examSession) examSession.scope = kept;
     if (!examSession.items.length) {
@@ -2049,7 +2321,136 @@ document.body.addEventListener('click', (event) => {
     }
     if (act === 'pathology') {
         state.pathologyId = id;
+        state.dossierFork = '';
         refresh();
+        return;
+    }
+    if (act === 'dossier-stage') {
+        state.dossierStage = Number(id);
+        const stage = DOSSIER_STAGES[state.dossierStage] || DOSSIER_STAGES[0];
+        state.pathologyId = stage.lesion;
+        state.lesionStage = stage.stage;
+        state.dossierProbe = false;
+        refresh();
+        return;
+    }
+    if (act === 'dossier-loupe') {
+        state.dossierLoupe = !state.dossierLoupe;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'dossier-cut') {
+        state.dossierCut = !state.dossierCut;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'dossier-probe') {
+        state.dossierProbe = true;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'dossier-fork') {
+        state.dossierFork = {
+            answer: 'spot',
+            options: [
+                { id: 'spot', text: 'Пятно в эмали' },
+                { id: 'wedge', text: 'Клиновидный дефект' },
+                { id: 'wear', text: 'Стираемость' }
+            ],
+            result: ''
+        };
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'fork-pick') {
+        const fork = state.dossierFork;
+        if (!fork) return;
+        const signs = {
+            spot: 'Пятно: меловое изменение эмали без полости.',
+            wedge: 'Клин сидит у шейки, не в фиссуре.',
+            wear: 'Стираемость плоская, на рабочем крае.'
+        };
+        state.dossierFork = { options: [], result: signs[id] || signs.spot, answer: fork.answer };
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'radio-type') {
+        state.radioType = id;
+        state.plateId = platesOf(id)[0]?.id || '';
+        state.plateCompare = false;
+        state.plateOrder = -1;
+        state.answer = '';
+        refresh();
+        return;
+    }
+    if (act === 'plate') {
+        state.plateId = id;
+        state.plateOrder = -1;
+        state.answer = '';
+        refresh();
+        return;
+    }
+    if (act === 'plate-labels') {
+        state.plateLabels = !state.plateLabels;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'plate-order') {
+        const plate = currentPlate();
+        const count = plate?.read?.length || 0;
+        state.plateOrder = count ? (state.plateOrder + 1) % count : -1;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'plate-quiz') {
+        const plate = currentPlate();
+        const point = plate?.points?.[0];
+        state.plateLabels = false;
+        state.plateQuiz = point?.id || '';
+        state.answer = '';
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'plate-compare') {
+        state.plateCompare = !state.plateCompare;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'plate-negative') {
+        state.plateNegative = !state.plateNegative;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'plate-ruler') {
+        state.plateRuler = !state.plateRuler;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'plate-tooth') {
+        const linked = modelFor(id);
+        if (!linked) return;
+        state.toothId = linked.entry.id;
+        state.moduleId = 'anatomy';
+        state.landmark = '';
+        refresh();
+        return;
+    }
+    if (act === 'margin-quiz') {
+        state.marginQuiz = !state.marginQuiz;
+        state.marginPick = '';
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'margin-pick') {
+        state.marginPick = id;
+        state.marginQuiz = false;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'fault-pick') {
+        state.faultPick = id;
+        state.faultShown = false;
+        refresh({ keepScroll: true });
         return;
     }
     if (act === 'radio') {
@@ -2222,6 +2623,20 @@ panel.addEventListener('input', (event) => {
         const readout = document.getElementById('explodeReadout');
         if (readout) readout.textContent = state.explode.toFixed(2);
     }
+    if (event.target.id === 'plateBright' || event.target.id === 'plateContrast') {
+        if (event.target.id === 'plateBright') state.plateBright = Number(event.target.value);
+        else state.plateContrast = Number(event.target.value);
+        plateApi?.setView({ brightness: state.plateBright, contrast: state.plateContrast });
+        const bright = document.getElementById('brightReadout');
+        const contrast = document.getElementById('contrastReadout');
+        if (bright) bright.textContent = state.plateBright.toFixed(2);
+        if (contrast) contrast.textContent = state.plateContrast.toFixed(2);
+    }
+    if (event.target.id === 'marginRange') {
+        state.marginPos = Number(event.target.value);
+        const thread = document.querySelector('.thread i');
+        if (thread) thread.style.left = `${Math.round(state.marginPos * 100)}%`;
+    }
     if (event.target.id === 'prepRange') {
         state.prepValue = Number(event.target.value);
         viewer?.setClip({ normal: [0, -1, 0], constant: state.prepValue });
@@ -2333,6 +2748,14 @@ async function boot() {
         missingModels = new Set(await confirmFiles(catalogFile.structures));
         syncCatalog();
         progress = await loadProgress(telegram.tg, telegram.userId);
+        try {
+            const platesResponse = await fetch('./media/plates.json?v=20261216h');
+            plates = platesResponse.ok ? await platesResponse.json() : [];
+        } catch (error) {
+            plates = [];
+        }
+        if (!state.plateId) state.plateId = plates[0]?.id || '';
+        if (plates[0]) state.radioType = plates[0].type;
         refresh();
     } catch (error) {
         console.error(error);

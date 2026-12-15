@@ -183,6 +183,101 @@ export function nextQuestion(session) {
     return currentQuestion(session);
 }
 
+export function readingPool(plates) {
+    const questions = [];
+    (plates || []).forEach((plate) => {
+        (plate.points || []).forEach((point) => {
+            const others = (plate.points || []).filter((item) => item.id !== point.id).map((item) => item.label);
+            const distractors = [...others, 'Канал, который на этом кадре не отмечен', 'Прицельный замер длины корня', 'Эмаль светлее дентина на bitewing'].filter((text) => text !== point.label).slice(0, 3);
+            questions.push(shuffleOptions(mcq({
+                id: `film:${plate.id}:${point.id}`,
+                topic: 'Чтение снимка',
+                type: 'film',
+                plateId: plate.id,
+                prompt: `Точка ${point.order || ''} на панорамном кадре. Что на ней разобрано?`,
+                options: [point.label, ...distractors].map((text, index) => option(String.fromCharCode(97 + index), text)),
+                answer: 'a',
+                explain: `На кадре отмечено: ${point.label}.`
+            })));
+        });
+    });
+    if (plates?.[0]) {
+        questions.push(shuffleOptions(mcq({
+            id: 'film:measure',
+            topic: 'Чтение снимка',
+            type: 'film',
+            plateId: plates[0].id,
+            prompt: 'Что делает линейка на панорамном кадре?',
+            options: [
+                option('a', 'Сравнивает доли кадра. Это не калиброванный замер, как на прицельном.'),
+                option('b', 'Даёт длину корня в миллиметрах.'),
+                option('c', 'Считает число каналов.'),
+                option('d', 'Заменяет периапикальный снимок.')
+            ],
+            answer: 'a',
+            explain: 'Панораму не измеряют как прицельный снимок. Линейка показывает долю ширины кадра.'
+        })));
+        questions.push(shuffleOptions(mcq({
+            id: 'film:side',
+            topic: 'Чтение снимка',
+            type: 'film',
+            plateId: plates[0].id,
+            prompt: 'С чего начинают чтение панорамы?',
+            options: [
+                option('a', 'Со стороны пациента, затем ряды, полость носа и пазуха.'),
+                option('b', 'С измерения каждого корня линейкой.'),
+                option('c', 'С поиска верхушек, как на прикусном.'),
+                option('d', 'С диагноза пациента.')
+            ],
+            answer: 'a',
+            explain: 'Сначала сторона и ряды. Прикусной снимок верхушки не ищет, панорама не заменяет прицельный замер. Атлас не ставит диагноз.'
+        })));
+    }
+    return questions;
+}
+
+export function readingSession(plates) {
+    const session = createSession(readingPool(plates), { count: 8 });
+    if (session) session.scope = 'reading';
+    return session;
+}
+
+export function dossierQuestion() {
+    return shuffleOptions(mcq({
+        id: 'dossier:fork',
+        topic: 'Досье',
+        type: 'dossier',
+        toothId: 'm36',
+        prompt: 'Очаг в фиссуре, полость ещё не открыта. Какое учебное состояние ближе?',
+        options: [
+            option('a', 'Пятно в эмали'),
+            option('b', 'Клиновидный дефект у шейки'),
+            option('c', 'Стираемость рабочего края'),
+            option('d', 'Очаг у верхушки корня')
+        ],
+        answer: 'a',
+        explain: 'Пятно сидит в фиссуре без полости. Клин у шейки, стираемость на крае, очаг у верхушки за корнем.'
+    }));
+}
+
+export function marginQuestion() {
+    return shuffleOptions(mcq({
+        id: 'prep:chamfer',
+        topic: 'Уступ',
+        type: 'margin',
+        toothId: 'm36',
+        prompt: 'Нить ближе к левому контуру. Какой профиль у него на чертеже фантома?',
+        options: [
+            option('a', 'Шамфер'),
+            option('b', 'Плечо'),
+            option('c', 'Плечо со скосом'),
+            option('d', 'Нож-видный край')
+        ],
+        answer: 'a',
+        explain: 'Слева шамфер, закруглённый переход. Справа на этом положении нити — плечо. Это чертёж, не клинический распил.'
+    }));
+}
+
 export function gradeExam(session) {
     const total = session.items.length || 1;
     const percent = Math.round((session.score / total) * 100);
