@@ -1,4 +1,4 @@
-import { fdiInfo } from './content.js';
+import { fdiInfo } from './content.js?v=20261214e';
 
 function option(id, text) {
     return { id, text };
@@ -8,9 +8,20 @@ function mcq(partial) {
     return { options: partial.options, answer: partial.answer, ...partial };
 }
 
-export function buildPool(catalog) {
+function otherNames(names, index) {
+    const picked = [];
+    const step = Math.max(1, Math.floor(names.length / 4));
+    for (let hop = 1; picked.length < 3 && hop < names.length; hop += 1) {
+        const name = names[(index + hop * step) % names.length];
+        if (name !== names[index] && !picked.includes(name)) picked.push(name);
+    }
+    return picked;
+}
+
+export function buildPool(catalog, structures = []) {
     const pool = [];
     catalog.forEach((tooth) => {
+        if (tooth.heavy) return;
         const info = fdiInfo(tooth.fdi);
         if (!info) return;
         (tooth.landmarks || []).forEach((mark) => {
@@ -83,6 +94,29 @@ export function buildPool(catalog) {
             ],
             answer: 'a',
             explain: info.clinical
+        });
+    });
+    (structures || []).forEach((entry) => {
+        const marks = entry.landmarks || [];
+        if (marks.length < 2) return;
+        const names = marks.map((mark) => mark.name);
+        marks.forEach((mark, index) => {
+            const part = (entry.parts || []).find((item) => item.title === mark.name);
+            const options = [mark.name, ...otherNames(names, index)]
+                .map((text, optionIndex) => option(String.fromCharCode(97 + optionIndex), text));
+            pool.push({
+                id: `${entry.id}:${mark.name}`,
+                topic: entry.title,
+                type: 'landmark',
+                structureId: entry.id,
+                landmark: mark.name,
+                prompt: 'Какая кость отмечена на модели?',
+                options,
+                answer: 'a',
+                explain: part
+                    ? `Отмечена ${part.title}, ${part.latin}. Точка стоит на сетке этой кости.`
+                    : `Отмечена кость «${mark.name}». Точка стоит на её сетке.`
+            });
         });
     });
     return pool.map(shuffleOptions);

@@ -4,9 +4,15 @@ import {
     describeLandmark, fdiInfo, permanentRows, primaryRows, curriculumAnswer, searchCards
 } from './content.js?v=20261214e';
 import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './progress.js';
-import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam } from './exam.js';
+import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam } from './exam.js?v=20261215z';
 import { icon } from './js/icons.js';
 import { ring, timerRing } from './js/ui.js';
+import { SYSTEMS, systemById } from './js/systems.js?v=20261216e';
+import { CYCLES } from './js/cycles.js?v=20261216e';
+import {
+    STRUCTURE_FIELDS, TOOTH_FIELDS, loadEdits, saveEdits, countEdits, applyEdits, patchFromDraft, writeEntry, downloadManifest
+} from './js/admin.js?v=20261216f';
+import { askTutor, setGeminiKey, setTutorConsent, tutorNote, tutorStatus } from './js/tutor.js?v=20261216d';
 
 const panel = document.getElementById('panel');
 const viewerEl = document.getElementById('viewer');
@@ -20,6 +26,8 @@ const backBtn = document.getElementById('backBtn');
 const telegram = initTelegram();
 const state = {
     moduleId: 'home',
+    systemId: 'dental',
+    structureClip: 'off',
     toothId: 'm36',
     landmark: '',
     tissueId: 'enamel',
@@ -56,10 +64,22 @@ const state = {
     shellOpacity: 1,
     autoSlice: false,
     sliceXray: false,
-    sliceMark: ''
+    sliceMark: '',
+    query: '',
+    cycleId: '',
+    adminKind: 'structures',
+    adminId: '',
+    adminNote: '',
+    adminQuery: ''
 };
 
-let manifest = { teeth: [], tutorUrl: '' };
+let manifest = { teeth: [], structures: [], tutorUrl: '' };
+let catalogFile = { teeth: [], structures: [] };
+let catalogEdits = { structures: {}, teeth: {} };
+let missingModels = new Set();
+const heavyReady = new Set();
+let heavyPending = '';
+let glLost = false;
 let progress = null;
 let viewer = null;
 let viewToken = 0;
@@ -128,19 +148,101 @@ function wants3d() {
     if (state.moduleId === 'exam') return Boolean(examSession && currentQuestion(examSession));
     if (state.moduleId === 'formula') return state.showFormulaModel;
     if (state.moduleId === 'primary') return state.showPrimaryModel;
+    if (state.moduleId === 'structure') return Boolean(structureFor(state.systemId));
     return false;
+}
+
+function closeHeavyGate() {
+    const gate = document.getElementById('heavyGate');
+    if (gate) gate.hidden = true;
+}
+
+function closeGlNote() {
+    const note = document.getElementById('glNote');
+    if (note) note.hidden = true;
+}
+
+function heavySize(entry) {
+    if (!entry?.bytes) return 'больше 14 МБ';
+    return `${(entry.bytes / 1048576).toFixed(1).replace('.', ',')} МБ`;
+}
+
+function openHeavyGate(entry) {
+    heavyPending = entry.id;
+    const text = document.getElementById('heavyText');
+    if (text) {
+        text.textContent = `Скан зуба ${entry.fdi}, ${heavySize(entry)}. Файл скачивается только по кнопке ниже. На телефоне такой скан может остановить графику.`;
+    }
+    const gate = document.getElementById('heavyGate');
+    if (gate) gate.hidden = false;
+    closeGlNote();
+    if (captionEl) captionEl.textContent = entry.caption || '';
 }
 
 function show3d(on) {
     viewerEl.hidden = !on;
     toolsEl.hidden = !on;
+    document.querySelector('.app')?.classList.toggle('live', on);
+    if (!on) {
+        closeHeavyGate();
+        closeGlNote();
+    }
     if (on) requestAnimationFrame(() => viewer?.resize());
+}
+
+const FAV_KEY = 'medatlas-favorites';
+
+function loadFavs() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(FAV_KEY) || '{}');
+        return {
+            teeth: Array.isArray(raw.teeth) ? raw.teeth : [],
+            structures: Array.isArray(raw.structures) ? raw.structures : []
+        };
+    } catch (error) {
+        console.warn(error);
+        return { teeth: [], structures: [] };
+    }
+}
+
+function saveFavs(favs) {
+    try {
+        localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+    } catch (error) {
+        console.warn(error);
+    }
+}
+
+function isFav(kind, id) {
+    return loadFavs()[kind]?.includes(id);
+}
+
+function toggleFav(kind, id) {
+    const favs = loadFavs();
+    const list = new Set(favs[kind] || []);
+    if (list.has(id)) list.delete(id);
+    else list.add(id);
+    favs[kind] = [...list];
+    saveFavs(favs);
+    return list.has(id);
 }
 
 async function ensureViewer() {
     if (!viewer) {
-        const mod = await import('./js/viewer.js?v=20261214h');
+        const mod = await import('./js/viewer.js?v=20261216g');
         viewer = mod.createViewer(document.getElementById('canvasHost'), loadingEl);
+        viewer.onContextLost?.(({ frame }) => {
+            glLost = true;
+            closeHeavyGate();
+            const text = document.getElementById('glText');
+            if (text) {
+                text.textContent = frame
+                    ? 'Графика остановилась. На экране последний кадр, который успел нарисоваться. Это не живая модель.'
+                    : 'Графика остановилась. Кадр сохранить не удалось.';
+            }
+            const note = document.getElementById('glNote');
+            if (note) note.hidden = false;
+        });
         viewer.onLandmark((name) => {
             state.landmark = name;
             state.explain = false;
@@ -395,6 +497,17 @@ function runAutoSlice() {
 }
 
 async function showEntry(entry, options, token) {
+    if (glLost) {
+        show3d(true);
+        return null;
+    }
+    if (entry?.heavy && !heavyReady.has(entry.id)) {
+        show3d(true);
+        openHeavyGate(entry);
+        return null;
+    }
+    closeHeavyGate();
+    closeGlNote();
     const api = await ensureViewer();
     if (token !== viewToken) return api;
     show3d(true);
@@ -402,7 +515,7 @@ async function showEntry(entry, options, token) {
     if (api.entry()?.id !== entry.id) {
         layerMap = await api.load(entry) || {};
         loadedNow = api.entry()?.id === entry.id;
-        if (loadedNow && progress) {
+        if (loadedNow && progress && entry.fdi) {
             markTooth(progress, entry.id);
             persist();
         }
@@ -439,6 +552,36 @@ async function showEntry(entry, options, token) {
     return api;
 }
 
+function structuresFor(systemId) {
+    return (manifest.structures || []).filter((entry) => entry.system === systemId && !missingModels.has(entry.file));
+}
+
+function structureFor(systemId) {
+    const list = structuresFor(systemId);
+    if (!list.length) return null;
+    return list.find((entry) => entry.id === state.structureId) || list[0];
+}
+
+function structNormal() {
+    if (state.structureClip === 'sagittal') return [1, 0, 0];
+    if (state.structureClip === 'frontal') return [0, 0, 1];
+    return [0, 1, 0];
+}
+
+async function confirmFiles(list) {
+    const missing = [];
+    for (const item of list || []) {
+        if (!item?.file) continue;
+        try {
+            const response = await fetch(`./models/${item.file}`, { method: 'HEAD' });
+            if (!response.ok) missing.push(item.file);
+        } catch (error) {
+            missing.push(item.file);
+        }
+    }
+    return missing;
+}
+
 function modelFor(code) {
     const own = manifest.teeth.find((item) => item.fdi === String(code));
     if (own) return { entry: own, kind: 'own' };
@@ -453,19 +596,73 @@ function modelFor(code) {
 
 function header() {
     const mod = MODULES.find((item) => item.id === state.moduleId);
-    titleEl.textContent = mod ? mod.title : 'Dental Atlas';
-    eyebrowEl.textContent = mod ? 'DENTAL ATLAS' : 'MEDSTUDY';
+    const system = state.moduleId === 'system' ? systemById(state.systemId) : null;
+    const structure = state.moduleId === 'structure' ? structureFor(state.systemId) : null;
+    if (structure) {
+        titleEl.textContent = structure.title;
+        eyebrowEl.textContent = 'УЧЕБНАЯ ВИЗУАЛИЗАЦИЯ';
+    } else if (system) {
+        titleEl.textContent = system.title;
+        eyebrowEl.textContent = system.status === 'text-only' ? 'ТЕКСТ БЕЗ 3D-МОДЕЛИ' : 'МОДЕЛЬ НЕ ПОДКЛЮЧЕНА';
+    } else if (state.moduleId === 'structures') {
+        titleEl.textContent = systemById(state.systemId)?.title || 'Модели';
+        eyebrowEl.textContent = 'ВЫБОР МОДЕЛИ';
+    } else if (state.moduleId === 'dental') {
+        titleEl.textContent = 'Зубы и челюсти';
+        eyebrowEl.textContent = 'МОДЕЛИ ПОДКЛЮЧЕНЫ';
+    } else if (state.moduleId === 'admin') {
+        titleEl.textContent = state.adminId ? (adminLive(state.adminKind, state.adminId)?.title || 'Запись') : 'Правка каталога';
+        eyebrowEl.textContent = 'ТОЛЬКО ЭТОТ БРАУЗЕР';
+    } else if (state.moduleId === 'systems') {
+        titleEl.textContent = 'Системы органов';
+        eyebrowEl.textContent = 'КАТАЛОГ';
+    } else if (state.moduleId === 'anatomy-desk') {
+        titleEl.textContent = 'Анатомия человека';
+        eyebrowEl.textContent = 'ПОДКЛЮЧЁННЫЕ МОДЕЛИ';
+    } else if (state.moduleId === 'physiology') {
+        titleEl.textContent = 'Физиология';
+        eyebrowEl.textContent = 'ЗАПИСАННЫЕ СХЕМЫ';
+    } else if (state.moduleId === 'clinical') {
+        titleEl.textContent = 'Клиническая анатомия';
+        eyebrowEl.textContent = 'СКАНЫ ЗУБОВ';
+    } else if (state.moduleId === 'tutor') {
+        titleEl.textContent = 'Преподаватель';
+        eyebrowEl.textContent = 'КАРТОЧКИ АТЛАСА';
+    } else if (state.moduleId === 'favorites') {
+        titleEl.textContent = 'Избранное';
+        eyebrowEl.textContent = 'ЭТОТ БРАУЗЕР';
+    } else if (mod) {
+        titleEl.textContent = mod.title;
+        eyebrowEl.textContent = 'DENTAL ATLAS';
+    } else {
+        titleEl.textContent = 'Med Atlas Pro';
+        eyebrowEl.textContent = 'MEDSTUDY';
+    }
     const home = state.moduleId === 'home';
     backBtn.hidden = home;
     telegram.setBackVisible?.(!home);
-    document.querySelectorAll('[data-tab]').forEach((button) => {
-        const tab = button.dataset.tab;
-        const on = tab === 'atlas'
-            ? STUDY_MODULES.includes(state.moduleId)
-            : state.moduleId === tab;
+    const current = navCurrent();
+    document.querySelectorAll('[data-nav]').forEach((button) => {
+        const on = button.dataset.nav === current;
         button.classList.toggle('on', on);
         button.setAttribute('aria-current', on ? 'page' : 'false');
     });
+}
+
+function navCurrent() {
+    if (state.moduleId === 'systems') return 'systems';
+    if (state.moduleId === 'physiology') return 'physiology';
+    if (state.moduleId === 'clinical' || ['pathology', 'radio', 'prep'].includes(state.moduleId)) return 'clinical';
+    if (state.moduleId === 'tutor') return 'tutor';
+    if (state.moduleId === 'exam') return 'exam';
+    if (state.moduleId === 'favorites') return 'favorites';
+    if (state.moduleId === 'progress') return 'progress';
+    if (state.moduleId === 'system' && state.systemId === 'histology') return 'histology';
+    if (state.moduleId === 'system' && state.systemId === 'neuro') return 'neuro';
+    if (state.moduleId === 'system') return 'systems';
+    if (state.moduleId === 'home' || state.moduleId === 'admin') return 'home';
+    if (state.moduleId === 'structure' && state.cycleId) return 'physiology';
+    return 'anatomy';
 }
 
 function renderTools() {
@@ -475,10 +672,24 @@ function renderTools() {
             : '';
         return;
     }
+    const mark = favTarget();
+    const starred = mark ? isFav(mark.kind, mark.id) : false;
     toolsEl.innerHTML = `
       <button type="button" data-act="spin" class="${state.spin ? 'on' : ''}">Автоповорот</button>
       <button type="button" data-act="labels" class="${state.labelsOn ? 'on' : ''}">Подписи</button>
-      <button type="button" data-act="reset-cam">Сброс камеры</button>`;
+      <button type="button" data-act="reset-cam">Сброс камеры</button>
+      ${mark ? `<button type="button" data-act="fav" class="${starred ? 'on' : ''}">${starred ? 'В избранном' : 'В избранное'}</button>` : ''}`;
+}
+
+function favTarget() {
+    if (state.moduleId === 'structure') {
+        const item = structureFor(state.systemId);
+        return item ? { kind: 'structures', id: item.id } : null;
+    }
+    if (['anatomy', 'layers', 'section', 'occlusion', 'pathology', 'radio', 'prep'].includes(state.moduleId) && tooth()) {
+        return { kind: 'teeth', id: tooth().id };
+    }
+    return null;
 }
 
 function surfaces(entry) {
@@ -510,43 +721,349 @@ function studyTeeth() {
 }
 
 function toothChips(list = studyTeeth()) {
-    return `<div class="chips">${list.map((item) =>
-        `<button type="button" class="chip ${item.id === state.toothId ? 'on' : ''}" data-act="tooth" data-id="${item.id}">${esc(item.short)}</button>`).join('')}</div>`;
+    return `<div class="chips">${list.map((item) => {
+        const hint = item.heavy ? ' title="Тяжёлый скан, загрузка по кнопке"' : '';
+        return `<button type="button" class="chip ${item.id === state.toothId ? 'on' : ''}" data-act="tooth" data-id="${item.id}"${hint}>${esc(item.short)}</button>`;
+    }).join('')}</div>`;
+}
+
+function explainBox() {
+    const status = tutorStatus(manifest);
+    const keyForm = status.mode === 'gemini'
+        ? `<button type="button" data-act="gemini-forget">Забыть ключ</button>
+           <button type="button" data-act="tutor-consent" data-id="${status.consented ? 'no' : 'yes'}">${status.consented ? 'Отозвать отправку вопросов' : 'Разрешить вопросы к Gemini'}</button>`
+        : `<form id="geminiForm" class="ask"><input name="key" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Ключ Gemini из AI Studio"><button type="submit">Сохранить ключ в браузере</button></form>`;
+    const remoteConsent = status.mode === 'remote'
+        ? `<button type="button" data-act="tutor-consent" data-id="${status.consented ? 'no' : 'yes'}">${status.consented ? 'Отозвать согласие' : 'Разрешить запрос'}</button>`
+        : '';
+    return `<button type="button" data-act="explain">Объяснить</button>
+      ${state.explain ? `<p class="note">${esc(tutorNote(manifest))}</p>
+        ${keyForm}
+        ${remoteConsent}
+        <form id="askForm" class="ask"><input name="q" maxlength="240" placeholder="Вопрос словами из карточки"><button type="submit">Спросить</button></form>
+        ${state.answer ? `<p class="note">${esc(state.answer)}</p>` : ''}` : ''}`;
 }
 
 function infoCard(info) {
-    const tutor = /^https:\/\//.test(manifest.tutorUrl || '');
     return `<article class="card">
       <h3>${esc(info.title)}</h3>
       <p><b>Где.</b> ${esc(info.place)}</p>
       <p><b>Функция.</b> ${esc(info.role)}</p>
       <p><b>Гистология.</b> ${esc(info.histo)}</p>
       <p><b>Клиника.</b> ${esc(info.clinical)}</p>
-      <button type="button" data-act="explain">${tutor ? 'Объяснить с ИИ' : 'Объяснить'}</button>
-      ${state.explain ? `<p class="note">${esc(`${info.title}. ${info.place} ${info.role} На экзамене начните с места и функции, затем назовите клинический смысл: ${info.clinical}`)}</p>
-        <form id="askForm" class="ask"><input name="q" maxlength="240" placeholder="Вопрос по этой структуре"><button type="submit">Спросить</button></form>
-        ${state.answer ? `<p class="note">${esc(state.answer)}</p>` : ''}` : ''}
+      ${explainBox()}
     </article>`;
 }
 
+let searchHits = [];
+
+function norm(value) {
+    return String(value ?? '').toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ').trim();
+}
+
+function scoreName(field, query) {
+    const text = norm(field);
+    if (!text || text.length < 2) return 0;
+    if (text === query) return 100;
+    if (text.startsWith(query)) return 80;
+    if (text.split(' ').some((word) => word.startsWith(query))) return 70;
+    if (text.includes(query)) return 50;
+    return 0;
+}
+
+function bestName(fields, query) {
+    let best = null;
+    fields.forEach((field) => {
+        const score = scoreName(field.value, query);
+        if (!score) return;
+        if (!best || score > best.score) best = { score, via: field.via, value: field.value };
+    });
+    return best;
+}
+
+function findHits(query) {
+    const hits = [];
+    const add = (hit, fields) => {
+        const best = bestName(fields, query);
+        if (!best) return;
+        hits.push({ ...hit, score: best.score, meta: best.via === 'title' ? (hit.meta || best.value) : best.value });
+    };
+    SYSTEMS.forEach((item) => {
+        add({
+            kind: 'system',
+            systemId: item.id,
+            title: item.title,
+            meta: item.latin
+        }, [
+            { via: 'title', value: item.title },
+            { via: 'latin', value: item.latin },
+            { via: 'english', value: item.english }
+        ]);
+    });
+    manifest.teeth.forEach((item) => {
+        add({
+            kind: 'tooth',
+            toothId: item.id,
+            title: item.title,
+            meta: `зуб ${item.fdi}`
+        }, [
+            { via: 'title', value: item.title },
+            { via: 'short', value: item.short },
+            { via: 'fdi', value: item.fdi },
+            { via: 'fdi', value: item.mirrorFdi }
+        ]);
+        (item.landmarks || []).forEach((mark) => {
+            add({
+                kind: 'landmark',
+                toothId: item.id,
+                landmark: mark.name,
+                title: mark.name,
+                meta: `ориентир · ${item.title}`
+            }, [{ via: 'title', value: mark.name }]);
+        });
+    });
+    (manifest.structures || []).forEach((item) => {
+        if (missingModels.has(item.file)) return;
+        const system = systemById(item.system);
+        add({
+            kind: 'structure',
+            systemId: item.system,
+            structureId: item.id,
+            title: item.title,
+            meta: item.latin || system?.title || ''
+        }, [
+            { via: 'title', value: item.title },
+            { via: 'latin', value: item.latin },
+            { via: 'english', value: item.english }
+        ]);
+        (item.parts || []).forEach((part) => {
+            add({
+                kind: 'part',
+                systemId: item.system,
+                structureId: item.id,
+                partId: part.id,
+                title: part.title,
+                meta: part.latin || item.title
+            }, [
+                { via: 'title', value: part.title },
+                { via: 'latin', value: part.latin },
+                { via: 'english', value: part.english }
+            ]);
+        });
+    });
+    hits.sort((a, b) => b.score - a.score || a.title.length - b.title.length);
+    return hits.slice(0, 30);
+}
+
+function paintSearch() {
+    const box = document.getElementById('searchHits');
+    const catalog = document.getElementById('homeCatalog');
+    if (!box || !catalog) return;
+    const query = norm(state.query);
+    const show = query.length >= 2;
+    catalog.hidden = show;
+    box.hidden = !show;
+    if (!show) {
+        box.innerHTML = '';
+        searchHits = [];
+        return;
+    }
+    searchHits = findHits(query);
+    box.innerHTML = searchHits.length
+        ? `<div class="grid">${searchHits.map((hit, index) => `<button type="button" class="structure" data-act="find" data-id="${index}"><b>${esc(hit.title)}</b><small>${esc(hit.meta)}</small></button>`).join('')}</div>`
+        : '<p class="note">В записанных названиях нет такого совпадения.</p>';
+}
+
+function openFind(hit) {
+    state.explain = false;
+    state.answer = '';
+    state.isolate = '';
+    state.cycleId = '';
+    if (hit.kind === 'system') {
+        showSystem(hit.systemId);
+        return;
+    }
+    if (hit.kind === 'tooth' || hit.kind === 'landmark') {
+        state.systemId = 'dental';
+        state.toothId = hit.toothId;
+        state.moduleId = 'anatomy';
+        state.landmark = hit.kind === 'landmark' ? hit.landmark : '';
+        if (hit.kind === 'landmark' && progress) markStructure(progress, hit.toothId, hit.landmark);
+        persist();
+        return;
+    }
+    state.systemId = hit.systemId;
+    state.structureId = hit.structureId;
+    state.moduleId = 'structure';
+    state.structureClip = 'off';
+    state.explode = 0;
+    state.isolate = hit.kind === 'part' ? hit.partId : '';
+}
+
+function showSystem(id) {
+    const system = systemById(id);
+    state.systemId = id;
+    const models = structuresFor(id);
+    if (system?.id === 'dental') state.moduleId = 'dental';
+    else if (models.length > 1) state.moduleId = 'structures';
+    else if (models.length === 1) {
+        state.structureId = models[0].id;
+        state.moduleId = 'structure';
+        state.structureClip = 'off';
+        state.explode = 0;
+    } else state.moduleId = 'system';
+}
+
+function systemHasModel(item) {
+    if (item.status === 'text-only') return false;
+    if (item.id === 'dental') return (manifest.teeth || []).length > 0;
+    return structuresFor(item.id).length > 0;
+}
+
+function systemLine(item) {
+    if (item.status === 'text-only') return 'есть текст, сетки нет';
+    return systemHasModel(item) ? '3D открывается' : 'модель не подключена';
+}
+
 function renderHome() {
+    const ready = SYSTEMS.filter((item) => systemHasModel(item)).length;
+    return `<form id="findForm" class="ask find" role="search">
+      <input id="atlasSearch" type="search" maxlength="80" placeholder="Название, латынь или английский, если записан" value="${esc(state.query)}" autocomplete="off" enterkeyhint="search" aria-label="Поиск по записанным названиям">
+    </form>
+    <div id="searchHits" hidden></div>
+    <div id="homeCatalog">
+      <section class="hero">
+        <div>
+          <p class="kicker">Med Atlas Pro</p>
+          <h2>Med Atlas Pro</h2>
+          <p class="lead">В 3D уже открываются зубы, скелет, сердце и дыхание. Остальные системы ждут свой файл и сцену не запускают. Разделы собраны в нижней ленте.</p>
+          <div class="hero-actions">
+            <button type="button" class="btn primary" data-act="nav" data-id="anatomy">Анатомия</button>
+            <button type="button" class="btn" data-act="nav" data-id="systems">Системы</button>
+            <button type="button" class="btn" data-act="admin">Правка каталога</button>
+          </div>
+        </div>
+        ${ring(Math.round((ready / SYSTEMS.length) * 100), `С 3D-моделями ${ready} из ${SYSTEMS.length} систем`)}
+      </section>
+    </div>
+    ${foot()}`;
+}
+
+function renderSystems() {
+    return `<p class="lead">Открывается только система, у которой файл модели уже лежит в папке models.</p>
+      <div class="grid modules">${SYSTEMS.map((item) => `<button type="button" class="module" data-act="system" data-id="${item.id}"><span class="module-copy"><b>${esc(item.title)}</b><span>${esc(systemLine(item))}</span></span></button>`).join('')}</div>${foot()}`;
+}
+
+function renderAnatomyDesk() {
+    const models = (manifest.structures || []).filter((entry) => !missingModels.has(entry.file));
+    return `<p class="lead">Модели, которые уже подключены. Цвет точки — учебная маркировка сетки, не окраска препарата.</p>
+      <div class="grid">${models.map((entry) => `<button type="button" class="structure" data-act="open-structure" data-id="${esc(entry.id)}"><b><i class="swatch" style="background:${esc(entry.color || '#f3eadf')}"></i>${esc(entry.title)}</b><small>${esc(systemById(entry.system)?.title || '')}</small></button>`).join('')}</div>
+      <div class="wrap"><button type="button" data-act="system" data-id="dental">Сканы зубов</button></div>${foot()}`;
+}
+
+function renderPhysiology() {
+    return `<p class="lead">Три записанные схемы на уже открытых сетках. Масштаб и подсветка не являются записью пациента.</p>
+      <div class="grid">
+        <button type="button" class="structure" data-act="physio" data-id="heart" data-cycle="cardiac"><b>Сердечный цикл</b><small>0,8 с, четыре камеры</small></button>
+        <button type="button" class="structure" data-act="physio" data-id="heart" data-cycle="conduction"><b>Проведение импульса</b><small>по камерам, узлов в архиве нет</small></button>
+        <button type="button" class="structure" data-act="physio" data-id="respiration" data-cycle="breathing"><b>Дыхание</b><small>5 с, лёгкие и диафрагма</small></button>
+      </div>${foot()}`;
+}
+
+function renderClinical() {
+    const items = [
+        ['pathology', 'Патологии'],
+        ['radio', 'Рентгенология'],
+        ['prep', 'Препарирование'],
+        ['occlusion', 'Окклюзия']
+    ];
+    return `<p class="lead">Клинические разборы идут по сканам зубов. Отдельной клинической модели тела в библиотеке нет.</p>
+      <div class="grid">${items.map(([id, title]) => `<button type="button" class="module" data-act="module" data-id="${id}"><span class="module-copy"><b>${title}</b></span></button>`).join('')}</div>${foot()}`;
+}
+
+function renderTutorPage() {
+    return `<article class="card">
+        <h3>Преподаватель</h3>
+        <p>Ответ собирается из карточек атласа. Бесплатный Gemini отвечает только после ключа в этом браузере и отдельного разрешения. Диагноз по этой форме не ставится.</p>
+      </article>
+      ${explainBox()}${foot()}`;
+}
+
+function renderFavorites() {
+    const favs = loadFavs();
+    const teeth = (manifest.teeth || []).filter((entry) => favs.teeth.includes(entry.id));
+    const structures = (manifest.structures || []).filter((entry) => favs.structures.includes(entry.id) && !missingModels.has(entry.file));
+    const toothRows = teeth.map((entry) => `<button type="button" class="structure" data-act="tooth" data-id="${esc(entry.id)}"><b>${esc(entry.title)}</b><small>зуб ${esc(entry.fdi || '')}</small></button>`).join('');
+    const structureRows = structures.map((entry) => `<button type="button" class="structure" data-act="open-structure" data-id="${esc(entry.id)}"><b>${esc(entry.title)}</b><small>${esc(systemById(entry.system)?.title || '')}</small></button>`).join('');
+    if (!toothRows && !structureRows) {
+        return `<p class="lead">Избранное пусто. На открытой модели кнопка «В избранное» сохраняет её в этом браузере.</p>${foot()}`;
+    }
+    return `<p class="lead">Сохранено в этом браузере.</p>
+      ${structureRows ? `<h3>Органы и кости</h3><div class="grid">${structureRows}</div>` : ''}
+      ${toothRows ? `<h3>Зубы</h3><div class="grid">${toothRows}</div>` : ''}${foot()}`;
+}
+
+function renderDental() {
     const opened = Object.keys(progress?.teeth || {}).length;
     const total = manifest.teeth.length || 1;
-    const examPct = progress?.answered ? Math.round((progress.correct / progress.answered) * 100) : 0;
     return `<section class="hero">
       <div>
-        <p class="kicker">Стоматологический факультет</p>
-        <h2>Анатомия, которую можно повернуть</h2>
-        <p class="lead">Сканы зубов, сечения и экзамен. Открыто ${opened} из ${total} моделей.</p>
-        <div class="hero-actions">
-          <button type="button" class="btn primary" data-act="tab" data-id="anatomy">Открыть атлас</button>
-          <button type="button" class="btn" data-act="tab" data-id="exam">Экзамен</button>
-        </div>
+        <p class="kicker">Челюстно-лицевая область</p>
+        <h2>Сканы зубов</h2>
+        <p class="lead">Открыто ${opened} из ${total} моделей. Слои, срезы, патологии и экзамен работают на этих сканах.</p>
       </div>
-      ${ring(examPct, `Точность экзаменов ${examPct} процентов`)}
     </section>
     <div class="grid modules">${MODULES.map((item) => `<button type="button" class="module" data-act="module" data-id="${item.id}">${icon(item.id)}<span class="module-copy"><b>${esc(item.title)}</b><span>${esc(item.text)}</span></span></button>`).join('')}</div>
     ${foot()}`;
+}
+
+function renderSystem() {
+    const system = systemById(state.systemId);
+    if (!system) return renderHome();
+    const openable = Boolean(structureFor(system.id));
+    return `<article class="card">
+      <h3>${esc(system.title)}</h3>
+      <p>${esc(system.latin)}. ${esc(system.english)}.</p>
+      <p>${esc(system.text)}</p>
+      <p class="note">${esc(system.missing)}</p>
+      <p>${esc(system.needed)}</p>
+      ${system.openModule ? `<div class="wrap"><button type="button" data-act="module" data-id="${esc(system.openModule)}">${esc(system.openLabel)}</button></div>` : ''}
+    </article>
+    ${openable ? '' : '<p class="note">3D-сцена этой системы не создаётся: файл модели не открылся.</p>'}${foot()}`;
+}
+
+function renderStructures() {
+    const system = systemById(state.systemId);
+    const list = structuresFor(state.systemId);
+    return `<p class="lead">${esc(system?.title || 'Модели')}. Открываются только файлы, которые лежат в папке models.</p>
+      <div class="grid modules">${list.map((item) => `<button type="button" class="module" data-act="open-structure" data-id="${esc(item.id)}"><span class="module-copy"><b>${esc(item.title)}</b><span>${item.segmented ? 'кости отдельными сетками' : 'одна сетка'}</span></span></button>`).join('')}</div>${foot()}`;
+}
+
+function renderStructure() {
+    const item = structureFor(state.systemId);
+    if (!item) return renderSystem();
+    const modes = [['off', 'Целиком'], ['horizontal', 'Горизонтальный'], ['frontal', 'Фронтальный'], ['sagittal', 'Сагиттальный']];
+    const parts = item.segmented ? (item.parts || []) : [];
+    const cycles = (item.cycles || []).map((id) => CYCLES[id]).filter(Boolean);
+    const cycleButtons = cycles.length ? `<div class="chips">${cycles.map((cycle) => `<button type="button" class="chip ${state.cycleId === cycle.id ? 'on' : ''}" data-act="cycle" data-id="${esc(cycle.id)}" aria-pressed="${state.cycleId === cycle.id}">${esc(cycle.title)}</button>`).join('')}</div>
+      <p class="note" id="phaseReadout">${state.cycleId ? 'Цикл запускается.' : 'Цикл выключен. Кнопка двигает эти сетки по записанной схеме.'}</p>` : '';
+    const partNote = item.cycles
+        ? 'Кнопка оставляет одну сетку. Ползунок раздвигает сетки и останавливает цикл. Масштаб и подсветка — учебная схема на записанном расписании, не измеренный объём и не запись пациента.'
+        : 'Кнопка оставляет одну кость и ставит на её сетке точку. Это место на сетке, не отдельный бугорок. Ползунок раздвигает сетки от центра и собирает их обратно. Показаны только кости, которые есть в файле.';
+    return `<article class="card">
+      <h3>${esc(item.latin)}. ${esc(item.english)}.</h3>
+      <p>${esc(item.caption)}</p>
+      <p class="note">${esc(item.source)}. Лицензия ${esc(item.license)}.</p>
+    </article>
+    ${cycleButtons}
+    <div class="chips">${modes.map(([id, label]) => `<button type="button" class="chip ${state.structureClip === id ? 'on' : ''}" data-act="struct-clip" data-id="${id}">${label}</button>`).join('')}</div>
+    ${state.structureClip === 'off' ? '' : `<label>Положение плоскости <span id="clipReadout">${state.clipValue.toFixed(2)}</span>
+      <input id="clipRange" class="slider" type="range" min="-1.2" max="1.2" step="0.01" value="${state.clipValue}"></label>`}
+    ${parts.length ? `<label>Разборка <span id="explodeReadout">${Number(state.explode).toFixed(2)}</span>
+      <input id="explodeRange" class="slider" type="range" min="0" max="1" step="0.01" value="${state.explode}"></label>
+      <div class="grid">${parts.map((part) => `<button type="button" class="structure ${state.isolate === part.id ? 'on' : ''}" data-act="part" data-id="${esc(part.id)}"><b>${esc(part.title)}</b><small>${esc(part.latin)}</small></button>`).join('')}</div>
+      <p class="note">${partNote}</p>` : '<p class="note">Отдельные части на этой сетке не подписаны и не выбираются. Срез режет всю модель.</p>'}
+      ${explainBox()}${foot()}`;
 }
 
 function renderAnatomy() {
@@ -682,7 +1199,7 @@ function renderPrimary() {
     const row = PRIMARY_ROWS[state.primaryIndex] || PRIMARY_ROWS[0];
     const babies = manifest.teeth.filter((item) => item.dentition === 'primary');
     return `${babies.length ? toothChips(babies) : ''}
-      <p class="lead">Сравнение по учебным признакам. Молочные модели — левая сторона, лицензия CC BY, University of Dundee.</p>
+      <p class="lead">Сравнение по учебным признакам. Молочные модели — левая сторона, лицензия CC BY, University of Dundee. Зубы 64, 65, 74 и 75 весят от 14 до 24 МБ и скачиваются только после отдельной кнопки.</p>
       <div class="grid">${PRIMARY_ROWS.map((item, index) => `<button type="button" class="structure ${index === state.primaryIndex ? 'on' : ''}" data-act="primary" data-id="${index}"><b>${esc(item.title)}</b></button>`).join('')}</div>
       <article class="card"><h3>${esc(row.title)}</h3>
         <p><b>Молочный.</b> ${esc(row.primary)}</p>
@@ -770,8 +1287,9 @@ function renderPrep() {
 
 function renderExam() {
     if (!examSession) {
-        return `<p class="lead">Восемь вопросов по загруженным зубам. На каждый даётся 45 секунд. Подпись скрыта, точка показывает структуру.</p>
-          <div class="wrap"><button type="button" data-act="exam-start">Начать экзамен</button>
+        return `<p class="lead">Восемь вопросов, на каждый 45 секунд. Подпись скрыта, точка показывает место. Экзамен по зубам берёт только зубы с ориентирами. Экзамен по скелету отмечает кость точкой на её сетке.</p>
+          <div class="wrap"><button type="button" data-act="exam-start" data-id="teeth">Экзамен по зубам</button>
+          <button type="button" data-act="exam-start" data-id="skeletal">Экзамен по скелету</button>
           ${progress.mistakes.length ? `<button type="button" data-act="exam-retry">Повторить ошибки (${progress.mistakes.length})</button>` : ''}</div>${foot()}`;
     }
     const question = currentQuestion(examSession);
@@ -791,7 +1309,7 @@ function renderExam() {
           </div>
         </section>
           ${result.missed.length ? `<h2>Разбор ошибок</h2><ul class="list">${result.missed.map((item) => `<li><b>${esc(item.prompt)}</b> ${esc(item.explain)}</li>`).join('')}</ul>` : ''}
-          <div class="wrap"><button type="button" data-act="exam-start">Новый экзамен</button>
+          <div class="wrap"><button type="button" data-act="exam-start" data-id="${esc(examSession.scope || 'teeth')}">Новый экзамен</button>
           ${result.missed.length ? '<button type="button" data-act="exam-retry">Повторить ошибки</button>' : ''}</div>${foot()}`;
     }
     return `<div class="exam-head">
@@ -828,18 +1346,119 @@ function renderProgress() {
       <article class="card"><h3>Слабые темы</h3>
         ${weak.length ? `<ul class="list">${weak.map(([topic, count]) => `<li>${esc(topic)} — ${count}</li>`).join('')}</ul>` : '<p class="note">Ошибок пока нет. Они появятся после экзамена.</p>'}
       </article>
-      <p class="note">Прогресс хранится на этом устройстве${telegram.userId ? ` и привязан к Telegram id ${esc(telegram.userId)}` : ''}. Внутри Telegram дополнительно пишется в CloudStorage, если клиент его отдаёт.</p>${foot()}`;
+      <p class="note">Прогресс хранится на этом устройстве${telegram.userId ? ` и привязан к Telegram id ${esc(telegram.userId)}` : ''}. Внутри Telegram дополнительно пишется в CloudStorage, если клиент его отдаёт.</p>
+      <div class="wrap"><button type="button" data-act="admin">Правка каталога</button></div>${foot()}`;
+}
+
+function adminSource(kind, id) {
+    const list = kind === 'structures' ? catalogFile.structures : catalogFile.teeth;
+    return (list || []).find((entry) => entry.id === id) || null;
+}
+
+function adminLive(kind, id) {
+    const list = kind === 'structures' ? manifest.structures : manifest.teeth;
+    return (list || []).find((entry) => entry.id === id) || null;
+}
+
+function adminMatch(entry, query) {
+    if (!query) return true;
+    return [entry.title, entry.latin, entry.english, entry.fdi, entry.file].some((field) => norm(field).includes(query));
+}
+
+function editWord(count) {
+    const n = Math.abs(count) % 100;
+    const n1 = n % 10;
+    if (n > 10 && n < 20) return 'правок';
+    if (n1 === 1) return 'правка';
+    if (n1 > 1 && n1 < 5) return 'правки';
+    return 'правок';
+}
+
+function adminHitsHtml() {
+    const query = norm(state.adminQuery);
+    const structures = (manifest.structures || []).filter((entry) => adminMatch(entry, query));
+    const teeth = (manifest.teeth || []).filter((entry) => adminMatch(entry, query));
+    const row = (kind, entry, meta) => {
+        const edited = Boolean(catalogEdits[kind]?.[entry.id]);
+        return `<button type="button" class="structure ${edited ? 'on' : ''}" data-act="admin-open" data-kind="${esc(kind)}" data-id="${esc(entry.id)}"><b>${esc(entry.title)}</b><small>${esc(meta)}${edited ? ' · правка в браузере' : ''}</small></button>`;
+    };
+    const structureRows = structures.map((entry) => row('structures', entry, `${systemById(entry.system)?.title || entry.system} · ${entry.file}`)).join('');
+    const toothRows = teeth.map((entry) => row('teeth', entry, `зуб ${entry.fdi || entry.id} · ${entry.file}`)).join('');
+    return `<h3>Органы и кости</h3>
+      <div class="grid">${structureRows || '<p class="note">В записанных органах такого совпадения нет.</p>'}</div>
+      <h3>Зубы</h3>
+      <div class="grid">${toothRows || '<p class="note">В записанных зубах такого совпадения нет.</p>'}</div>`;
+}
+
+function renderAdminList() {
+    const edits = countEdits(catalogEdits);
+    return `<p class="lead">Меняются название, подпись и система у записи, которая уже есть в файле. Новый GLB отсюда не добавляется. Сейчас в браузере ${edits} ${editWord(edits)}.</p>
+      <form id="adminFind" class="ask find" role="search">
+        <input id="adminFilter" type="search" maxlength="80" placeholder="Название, латынь, номер зуба или имя файла" value="${esc(state.adminQuery)}" autocomplete="off" aria-label="Найти запись каталога">
+      </form>
+      <div class="wrap">
+        <button type="button" data-act="admin-download">Скачать манифест</button>
+        <button type="button" data-act="admin-reset-all">Вернуть все записи из файла</button>
+      </div>
+      <p class="note" id="adminNote">${esc(state.adminNote || 'Правка остаётся в этом браузере. Файл models/manifest.json на диске не меняется. Скачанный JSON можно положить на его место вручную.')}</p>
+      <div id="adminHits">${adminHitsHtml()}</div>${foot()}`;
+}
+
+function renderAdminForm() {
+    const source = adminSource(state.adminKind, state.adminId);
+    const live = adminLive(state.adminKind, state.adminId);
+    if (!source || !live) return renderAdminList();
+    const fields = state.adminKind === 'structures' ? STRUCTURE_FIELDS : TOOTH_FIELDS;
+    const input = (name, label) => `<label>${label}<input name="${name}" maxlength="${name === 'title' ? 80 : 120}" value="${esc(live[name] || '')}"${name === 'title' ? ' required' : ''}></label>`;
+    const systemField = state.adminKind === 'structures'
+        ? `<label>Система<select name="system">${SYSTEMS.map((item) => `<option value="${esc(item.id)}"${item.id === live.system ? ' selected' : ''}>${esc(item.title)}</option>`).join('')}</select></label>`
+        : '';
+    const absent = state.adminKind === 'structures' && missingModels.has(live.file);
+    return `<article class="card">
+        <h3>${esc(source.title)}</h3>
+        <p>Файл ${esc(source.file)}. Другой файл из этой формы не выбирается.</p>
+        <p class="note">${esc(source.source || '')}. Лицензия ${esc(source.license || '')}.</p>
+      </article>
+      <form id="catalogForm" class="catalog">
+        ${input('title', 'Название')}
+        ${fields.includes('latin') ? input('latin', 'Латынь') : ''}
+        ${fields.includes('english') ? input('english', 'Английский') : ''}
+        ${systemField}
+        <label>Подпись<textarea name="caption" maxlength="700" rows="5">${esc(live.caption || '')}</textarea></label>
+        <div class="wrap">
+          <button class="btn primary" type="submit">Сохранить в этом браузере</button>
+          <button type="button" data-act="admin-reset-one" data-kind="${esc(state.adminKind)}" data-id="${esc(state.adminId)}">Вернуть запись из файла</button>
+          ${absent ? '' : `<button type="button" data-act="admin-show" data-kind="${esc(state.adminKind)}" data-id="${esc(state.adminId)}">Открыть модель</button>`}
+        </div>
+      </form>
+      <p class="note" id="adminNote">${esc(state.adminNote || 'Лицензия и имя файла остаются как в архиве. Сохранение не отправляет данные на сервер.')}</p>${foot()}`;
+}
+
+function renderAdmin() {
+    return state.adminId ? renderAdminForm() : renderAdminList();
+}
+
+function syncCatalog() {
+    manifest.structures = JSON.parse(JSON.stringify(catalogFile.structures || []));
+    manifest.teeth = JSON.parse(JSON.stringify(catalogFile.teeth || []));
+    catalogEdits = applyEdits(manifest, catalogEdits, SYSTEMS.map((item) => item.id));
+    const stored = saveEdits(catalogEdits);
+    const present = manifest.structures.filter((entry) => !missingModels.has(entry.file));
+    examPool = buildPool(manifest.teeth || [], present);
+    return stored;
 }
 
 function renderPanel(keepScroll) {
     const scroll = panel.scrollTop;
     header();
     const views = {
-        home: renderHome, anatomy: renderAnatomy, layers: renderLayers, section: renderSection,
+        home: renderHome, dental: renderDental, system: renderSystem, structures: renderStructures, structure: renderStructure, anatomy: renderAnatomy, layers: renderLayers, section: renderSection,
         formula: renderFormula, occlusion: renderOcclusion, primary: renderPrimary,
-        pathology: renderPathology, radio: renderRadio, prep: renderPrep, exam: renderExam, progress: renderProgress
+        pathology: renderPathology, radio: renderRadio, prep: renderPrep, exam: renderExam, progress: renderProgress, admin: renderAdmin,
+        systems: renderSystems, 'anatomy-desk': renderAnatomyDesk, physiology: renderPhysiology, clinical: renderClinical, tutor: renderTutorPage, favorites: renderFavorites
     };
     panel.innerHTML = (views[state.moduleId] || renderHome)();
+    if (state.moduleId === 'home') paintSearch();
     renderTools();
     syncViewerChrome();
     show3d(wants3d());
@@ -852,9 +1471,50 @@ function renderPanel(keepScroll) {
     }
 }
 
+function bindCycle(item) {
+    const cycle = item?.cycles?.includes(state.cycleId) ? CYCLES[state.cycleId] : null;
+    if (!cycle) state.cycleId = '';
+    viewer?.setCycle(cycle || null);
+    viewer?.onPhase((phase) => {
+        const readout = document.getElementById('phaseReadout');
+        if (!phase) {
+            if (readout) readout.textContent = 'Цикл выключен. Кнопка двигает эти сетки по записанной схеме.';
+            if (item?.caption) captionEl.textContent = item.caption;
+            return;
+        }
+        const line = `${phase.title}. ${phase.span}`;
+        if (readout) readout.textContent = line;
+        captionEl.textContent = line;
+    });
+}
+
 async function present(token) {
+    if (state.moduleId !== 'structure') viewer?.setCycle(null);
     if (!wants3d()) {
         show3d(false);
+        return;
+    }
+    if (state.moduleId === 'structure') {
+        const item = structureFor(state.systemId);
+        if (!item) {
+            show3d(false);
+            return;
+        }
+        const part = (item.parts || []).find((bone) => bone.id === state.isolate);
+        await showEntry(item, {
+            frame: true,
+            camera: 'direction',
+            direction: item.face || [0, 0.22, -1],
+            clip: state.structureClip === 'off' ? null : { normal: structNormal(), constant: state.clipValue },
+            landmark: state.explode ? '' : (part?.title || ''),
+            labels: !state.explode && part ? 'selected' : 'off',
+            spin: state.spin,
+            explode: item.segmented ? state.explode : 0,
+            caption: item.caption
+        }, token);
+        bindCycle(item);
+        if (!state.cycleId) viewer?.setExplode?.(item.segmented ? state.explode : 0);
+        if (state.isolate && !state.cycleId) viewer?.applyLayers(state.isolate);
         return;
     }
     const entry = tooth();
@@ -964,6 +1624,23 @@ async function present(token) {
     if (state.moduleId === 'exam' && examSession) {
         const question = currentQuestion(examSession);
         if (!question) return;
+        if (question.structureId) {
+            const target = (manifest.structures || []).find((item) => item.id === question.structureId);
+            if (!target) return;
+            state.isolate = '';
+            state.explode = 0;
+            await showEntry(target, {
+                frame: true,
+                camera: 'direction',
+                direction: target.face || [0, 0.2, 1],
+                landmark: question.landmark,
+                hideText: !examSession.answered,
+                labels: 'selected',
+                explode: 0,
+                caption: examSession.answered ? target.title : 'Осмотрите модель и выберите ответ'
+            }, token);
+            return;
+        }
         const target = manifest.teeth.find((item) => item.id === question.toothId) || entry;
         await showEntry(target, {
             frame: true,
@@ -982,43 +1659,51 @@ function refresh(options = {}) {
     return present(token).catch((error) => console.error(error));
 }
 
-async function ask(question) {
+function tutorCards() {
+    const cards = [];
     const entry = tooth();
-    const info = fdiInfo(entry?.fdi);
-    const cards = searchCards([
-        { title: entry?.title || '', text: `${info?.anatomy || ''} ${info?.clinical || ''} ${info?.canals || ''}` },
+    const info = entry ? fdiInfo(entry.fdi) : null;
+    if (entry && info) {
+        cards.push({
+            title: entry.title,
+            text: `${info.anatomy || ''} ${info.clinical || ''} ${info.canals || ''} ${info.roots || ''}`
+        });
+    }
+    if (state.moduleId === 'structure') {
+        const item = structureFor(state.systemId);
+        if (item) {
+            cards.push({ title: item.title, text: `${item.latin || ''} ${item.english || ''} ${item.caption || ''}` });
+            (item.parts || []).forEach((part) => {
+                const latin = part.latin || '';
+                const english = part.english || '';
+                const text = english.includes(latin) ? english : [latin, english].filter(Boolean).join(', ');
+                cards.push({ title: part.title, text });
+            });
+        }
+    }
+    return searchCards([
+        ...cards,
         ...PATHOLOGY.map((item) => ({ title: item.title, text: `${item.differential} ${item.diagnosis}` }))
     ]);
-    const local = curriculumAnswer(question, cards) || 'В карточках атласа нет прямой формулировки. Откройте ткань или ориентир и спросите словами из карточки.';
-    const url = manifest.tutorUrl || '';
-    if (!/^https:\/\//.test(url)) return local;
-    try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                question,
-                tooth: entry?.fdi || '',
-                structure: state.landmark || state.tissueId,
-                initData: telegram.tg?.initData || ''
-            }),
-            signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (!response.ok) return `${local}\n\nСервер объяснений не ответил. Выше текст атласа.`;
-        const data = await response.json();
-        return data.answer || data.text || local;
-    } catch (error) {
-        console.warn(error);
-        return `${local}\n\nСервер объяснений недоступен. Выше текст атласа.`;
-    }
 }
 
-function openExam(retry) {
+async function ask(question) {
+    return askTutor({
+        question,
+        cards: tutorCards(),
+        manifest,
+        curriculumAnswer
+    });
+}
+
+function openExam(retry, scope = 'teeth') {
+    const kept = retry ? (examSession?.scope || 'teeth') : (scope || 'teeth');
     const ids = retry ? progress.mistakes.map((item) => item.id) : null;
-    examSession = createSession(examPool, { count: 8, onlyIds: ids });
+    const source = retry
+        ? examPool
+        : examPool.filter((item) => (scope === 'skeletal' ? item.structureId : !item.structureId));
+    examSession = createSession(source, { count: 8, onlyIds: ids });
+    if (examSession) examSession.scope = kept;
     if (!examSession.items.length) {
         examSession = null;
         return;
@@ -1030,6 +1715,159 @@ document.body.addEventListener('click', (event) => {
     const target = event.target.closest('[data-act]');
     if (!target) return;
     const { act, id } = target.dataset;
+    if (act === 'load-heavy') {
+        if (heavyPending) heavyReady.add(heavyPending);
+        heavyPending = '';
+        closeHeavyGate();
+        refresh();
+        return;
+    }
+    if (act === 'skip-heavy') {
+        heavyPending = '';
+        closeHeavyGate();
+        const shown = viewer?.entry();
+        if (shown && manifest.teeth.some((item) => item.id === shown.id)) state.toothId = shown.id;
+        else if (state.moduleId === 'primary') state.showPrimaryModel = false;
+        else if (state.moduleId === 'formula') state.showFormulaModel = false;
+        else state.toothId = 'm36';
+        refresh();
+        return;
+    }
+    if (act === 'restore-gl') {
+        glLost = false;
+        closeGlNote();
+        try { viewer?.destroy(); } catch (error) { console.warn(error); }
+        viewer = null;
+        refresh();
+        return;
+    }
+    if (act === 'find') {
+        const hit = searchHits[Number(id)];
+        if (!hit) return;
+        openFind(hit);
+        refresh();
+        return;
+    }
+    if (act === 'system') {
+        state.explain = false;
+        state.answer = '';
+        state.systemId = id;
+        state.isolate = '';
+        state.cycleId = '';
+        showSystem(id);
+        refresh();
+        return;
+    }
+    if (act === 'nav') {
+        stopClock();
+        stopAutoSlice();
+        state.cycleId = '';
+        state.explain = id === 'tutor';
+        state.answer = '';
+        if (id !== 'exam') examSession = null;
+        if (id === 'home') state.moduleId = 'home';
+        else if (id === 'anatomy') state.moduleId = 'anatomy-desk';
+        else if (id === 'systems') state.moduleId = 'systems';
+        else if (id === 'histology') {
+            state.systemId = 'histology';
+            state.moduleId = 'system';
+        } else if (id === 'neuro') {
+            state.systemId = 'neuro';
+            state.moduleId = 'system';
+        } else if (id === 'physiology') state.moduleId = 'physiology';
+        else if (id === 'clinical') state.moduleId = 'clinical';
+        else if (id === 'tutor') state.moduleId = 'tutor';
+        else if (id === 'exam') state.moduleId = 'exam';
+        else if (id === 'favorites') state.moduleId = 'favorites';
+        else if (id === 'progress') state.moduleId = 'progress';
+        refresh();
+        return;
+    }
+    if (act === 'physio') {
+        const entry = (manifest.structures || []).find((item) => item.id === id);
+        if (!entry || missingModels.has(entry.file)) return;
+        state.systemId = entry.system;
+        state.structureId = entry.id;
+        state.cycleId = target.dataset.cycle || '';
+        state.moduleId = 'structure';
+        state.structureClip = 'off';
+        state.explode = 0;
+        state.isolate = '';
+        state.spin = false;
+        refresh();
+        return;
+    }
+    if (act === 'fav') {
+        const mark = favTarget();
+        if (mark) toggleFav(mark.kind, mark.id);
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'admin') {
+        state.moduleId = 'admin';
+        state.adminId = '';
+        state.adminNote = '';
+        refresh();
+        return;
+    }
+    if (act === 'admin-open') {
+        state.moduleId = 'admin';
+        state.adminKind = target.dataset.kind === 'teeth' ? 'teeth' : 'structures';
+        state.adminId = id;
+        state.adminNote = '';
+        refresh();
+        return;
+    }
+    if (act === 'admin-reset-one') {
+        const kind = target.dataset.kind === 'teeth' ? 'teeth' : 'structures';
+        const written = writeEntry(catalogEdits, kind, id, null);
+        catalogEdits = written.edits;
+        syncCatalog();
+        state.adminNote = written.stored
+            ? 'Запись снова как в файле.'
+            : 'Браузер не записал сброс. После перезагрузки правка может вернуться.';
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'admin-reset-all') {
+        catalogEdits = { structures: {}, teeth: {} };
+        const stored = syncCatalog();
+        state.adminId = '';
+        state.adminNote = stored
+            ? 'Все правки этого браузера сняты. Каталог снова как в файле.'
+            : 'Браузер не записал сброс.';
+        refresh();
+        return;
+    }
+    if (act === 'admin-download') {
+        downloadManifest(manifest);
+        state.adminNote = 'Манифест скачан. Файл в папке models сам не заменился.';
+        const note = document.getElementById('adminNote');
+        if (note) note.textContent = state.adminNote;
+        return;
+    }
+    if (act === 'admin-show') {
+        const kind = target.dataset.kind === 'teeth' ? 'teeth' : 'structures';
+        const entry = adminLive(kind, id);
+        if (!entry) return;
+        if (kind === 'teeth') {
+            state.toothId = entry.id;
+            state.systemId = 'dental';
+            state.moduleId = 'anatomy';
+            state.landmark = '';
+            state.isolate = '';
+        } else if (!missingModels.has(entry.file)) {
+            state.isolate = '';
+            state.cycleId = '';
+            state.systemId = entry.system;
+            state.structureId = entry.id;
+            state.moduleId = 'structure';
+            state.structureClip = 'off';
+            state.explode = 0;
+        } else return;
+        refresh();
+        return;
+    }
     if (act === 'module' || act === 'tab') {
         stopClock();
         state.moduleId = id;
@@ -1052,6 +1890,7 @@ document.body.addEventListener('click', (event) => {
         state.isolate = '';
         state.explain = false;
         if (state.moduleId === 'primary') state.showPrimaryModel = true;
+        if (state.moduleId === 'favorites') state.moduleId = 'anatomy';
         refresh();
         return;
     }
@@ -1106,7 +1945,46 @@ document.body.addEventListener('click', (event) => {
         return;
     }
     if (act === 'reset-cam') {
-        viewer?.frameHome();
+        const question = state.moduleId === 'exam' ? currentQuestion(examSession) : null;
+        const item = question?.structureId
+            ? (manifest.structures || []).find((entry) => entry.id === question.structureId)
+            : state.moduleId === 'structure' ? structureFor(state.systemId) : null;
+        if (item?.face) viewer?.frameDirection(item.face);
+        else viewer?.frameHome();
+        return;
+    }
+    if (act === 'open-structure') {
+        const chosen = (manifest.structures || []).find((entry) => entry.id === id);
+        if (chosen) state.systemId = chosen.system;
+        state.structureId = id;
+        state.moduleId = 'structure';
+        state.structureClip = 'off';
+        state.explode = 0;
+        state.isolate = '';
+        state.cycleId = '';
+        refresh();
+        return;
+    }
+    if (act === 'part') {
+        state.cycleId = '';
+        state.isolate = state.isolate === id ? '' : id;
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'cycle') {
+        if (state.cycleId === id) state.cycleId = '';
+        else {
+            state.cycleId = id;
+            state.explode = 0;
+            state.isolate = '';
+            state.spin = false;
+        }
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'struct-clip') {
+        state.structureClip = id;
+        refresh({ keepScroll: true });
         return;
     }
     if (act === 'clip-mode') {
@@ -1214,8 +2092,20 @@ document.body.addEventListener('click', (event) => {
         refresh({ keepScroll: true });
         return;
     }
+    if (act === 'tutor-consent') {
+        setTutorConsent(id === 'yes');
+        state.answer = '';
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (act === 'gemini-forget') {
+        setGeminiKey('');
+        state.answer = '';
+        refresh({ keepScroll: true });
+        return;
+    }
     if (act === 'exam-start') {
-        openExam(false);
+        openExam(false, id || 'teeth');
         refresh();
         return;
     }
@@ -1249,11 +2139,28 @@ panel.addEventListener('pointerup', (event) => {
 });
 
 panel.addEventListener('input', (event) => {
+    if (event.target.id === 'atlasSearch') {
+        state.query = event.target.value;
+        paintSearch();
+        return;
+    }
+    if (event.target.id === 'adminFilter') {
+        state.adminQuery = event.target.value;
+        const box = document.getElementById('adminHits');
+        if (box) box.innerHTML = adminHitsHtml();
+        return;
+    }
     if (event.target.id === 'clipRange') {
         state.clipValue = Number(event.target.value);
-        state.clipOn = true;
-        applySectionClip();
-        paintSectionSlice();
+        if (state.moduleId === 'structure' && state.structureClip !== 'off') {
+            viewer?.setClip({ normal: structNormal(), constant: state.clipValue });
+            const readout = document.getElementById('clipReadout');
+            if (readout) readout.textContent = state.clipValue.toFixed(2);
+        } else {
+            state.clipOn = true;
+            applySectionClip();
+            paintSectionSlice();
+        }
     }
     if (event.target.id === 'exposureRange') {
         state.exposure = Number(event.target.value);
@@ -1301,6 +2208,16 @@ panel.addEventListener('input', (event) => {
     }
     if (event.target.id === 'explodeRange') {
         state.explode = Number(event.target.value);
+        if (state.cycleId) {
+            state.cycleId = '';
+            viewer?.setCycle(null);
+            document.querySelectorAll('[data-act="cycle"]').forEach((button) => {
+                button.classList.remove('on');
+                button.setAttribute('aria-pressed', 'false');
+            });
+            const readout = document.getElementById('phaseReadout');
+            if (readout) readout.textContent = 'Цикл остановлен: сетки раздвигаются.';
+        }
         viewer?.setExplode?.(state.explode);
         const readout = document.getElementById('explodeReadout');
         if (readout) readout.textContent = state.explode.toFixed(2);
@@ -1319,6 +2236,42 @@ panel.addEventListener('change', (event) => {
 });
 
 panel.addEventListener('submit', async (event) => {
+    if (event.target.id === 'findForm' || event.target.id === 'adminFind') {
+        event.preventDefault();
+        return;
+    }
+    if (event.target.id === 'catalogForm') {
+        event.preventDefault();
+        const source = adminSource(state.adminKind, state.adminId);
+        if (!source) return;
+        const fields = state.adminKind === 'structures' ? STRUCTURE_FIELDS : TOOTH_FIELDS;
+        const form = new FormData(event.target);
+        const draft = Object.fromEntries(fields.map((key) => [key, form.get(key)?.toString() || '']));
+        const result = patchFromDraft(source, draft, fields, SYSTEMS.map((item) => item.id));
+        if (result.error) {
+            state.adminNote = result.error;
+            refresh({ keepScroll: true });
+            return;
+        }
+        const written = writeEntry(catalogEdits, state.adminKind, state.adminId, result.patch);
+        catalogEdits = written.edits;
+        syncCatalog();
+        if (!written.stored) state.adminNote = 'Браузер не сохранил правку. Она видна только до перезагрузки.';
+        else if (Object.keys(result.patch).length) state.adminNote = 'Запись сохранена в этом браузере. Файл на диске не изменился.';
+        else state.adminNote = 'Поля совпадают с файлом. Отдельной правки нет.';
+        refresh({ keepScroll: true });
+        return;
+    }
+    if (event.target.id === 'geminiForm') {
+        event.preventDefault();
+        const key = new FormData(event.target).get('key')?.toString() || '';
+        setGeminiKey(key);
+        state.answer = key.trim().length >= 10
+            ? 'Ключ сохранён в этом браузере. Вопрос уйдёт в Gemini после разрешения.'
+            : 'Ключ не сохранён: строка слишком короткая.';
+        refresh({ keepScroll: true });
+        return;
+    }
     if (event.target.id !== 'askForm') return;
     event.preventDefault();
     const question = new FormData(event.target).get('q')?.toString() || '';
@@ -1330,23 +2283,56 @@ panel.addEventListener('submit', async (event) => {
 
 function goHome() {
     stopClock();
+    stopAutoSlice();
+    state.cycleId = '';
     state.moduleId = 'home';
     examSession = null;
     refresh();
 }
 
-backBtn.addEventListener('click', goHome);
+function goBack() {
+    state.cycleId = '';
+    if (state.moduleId === 'admin' && state.adminId) {
+        state.adminId = '';
+        state.adminNote = '';
+        refresh();
+        return;
+    }
+    if (state.moduleId === 'structure' && structuresFor(state.systemId).length > 1) {
+        state.moduleId = 'structures';
+        state.isolate = '';
+        state.explode = 0;
+        refresh();
+        return;
+    }
+    if (STUDY_MODULES.includes(state.moduleId)) {
+        stopClock();
+        stopAutoSlice();
+        examSession = null;
+        state.moduleId = 'dental';
+        refresh();
+        return;
+    }
+    goHome();
+}
+
+backBtn.addEventListener('click', goBack);
 document.getElementById('homeMark').addEventListener('click', goHome);
-telegram.bindBack?.(goHome);
+telegram.bindBack?.(goBack);
 
 async function boot() {
     panel.innerHTML = '<p class="lead">Загрузка атласа…</p>';
     try {
-        const response = await fetch('./models/manifest.json');
+        const response = await fetch('./models/manifest.json?v=20261216e');
         if (!response.ok) throw new Error('manifest');
         manifest = await response.json();
+        catalogFile = JSON.parse(JSON.stringify(manifest));
+        catalogFile.structures = Array.isArray(catalogFile.structures) ? catalogFile.structures : [];
+        catalogFile.teeth = Array.isArray(catalogFile.teeth) ? catalogFile.teeth : [];
+        catalogEdits = loadEdits();
+        missingModels = new Set(await confirmFiles(catalogFile.structures));
+        syncCatalog();
         progress = await loadProgress(telegram.tg, telegram.userId);
-        examPool = buildPool(manifest.teeth);
         refresh();
     } catch (error) {
         console.error(error);

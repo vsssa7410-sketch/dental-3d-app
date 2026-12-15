@@ -1,7 +1,4461 @@
 {
   "version": 1,
   "tutorUrl": "",
-  "notes": "Дополнительные модели кладутся в models и добавляются объектом в teeth. Отдельные слои заработают, если в GLB есть сетки с именами enamel, dentin, cementum, pulp, canals, periodontium, bone. Модели с пометкой dundee: University of Dundee, School of Dentistry, CC BY 4.0.",
+  "notes": "Зубы лежат в teeth. Другие органы лежат в structures: id, system, file, названия, source, license. Слои включаются только если в GLB есть сетки с этими именами. Модели с пометкой dundee: University of Dundee, School of Dentistry, CC BY 4.0.",
+  "structures": [
+    {
+      "id": "skull-vhm",
+      "system": "skeletal",
+      "file": "visible_human_male_skull.glb",
+      "title": "Череп",
+      "latin": "Cranium",
+      "english": "Skull",
+      "crownDown": false,
+      "face": [
+        0,
+        0.22,
+        -1
+      ],
+      "color": "#f3eadf",
+      "source": "NIH 3D, 3DPX-012260, Visible Human Male Skull, Kristen Browne",
+      "license": "CC BY",
+      "url": "https://3d.nih.gov/entries/3DPX-012260",
+      "meshes": [
+        "VHM_Skull_0_NIH3D"
+      ],
+      "segmented": false,
+      "caption": "Учебная визуализация по КТ Visible Human Male. Одна сетка, отдельные кости не размечены. NIH 3D, CC BY."
+    },
+    {
+      "id": "skull-bones",
+      "system": "skeletal",
+      "file": "bodyparts3d_skull_bones.glb",
+      "title": "Кости черепа",
+      "latin": "Ossa cranii",
+      "english": "Skull bones",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "frontal-bone",
+        "occipital-bone",
+        "parietal-right",
+        "parietal-left",
+        "temporal-right",
+        "temporal-left",
+        "sphenoid",
+        "ethmoid",
+        "mandible",
+        "maxilla-right",
+        "maxilla-left",
+        "zygomatic-right",
+        "zygomatic-left",
+        "nasal-right",
+        "nasal-left",
+        "lacrimal-right",
+        "lacrimal-left",
+        "palatine-right",
+        "palatine-left",
+        "concha-right",
+        "concha-left",
+        "vomer",
+        "hyoid"
+      ],
+      "parts": [
+        {
+          "id": "frontal-bone",
+          "title": "Лобная кость",
+          "latin": "Os frontale",
+          "english": "Frontal bone"
+        },
+        {
+          "id": "occipital-bone",
+          "title": "Затылочная кость",
+          "latin": "Os occipitale",
+          "english": "Occipital bone"
+        },
+        {
+          "id": "parietal-right",
+          "title": "Правая теменная кость",
+          "latin": "Os parietale dextrum",
+          "english": "Right parietal bone"
+        },
+        {
+          "id": "parietal-left",
+          "title": "Левая теменная кость",
+          "latin": "Os parietale sinistrum",
+          "english": "Left parietal bone"
+        },
+        {
+          "id": "temporal-right",
+          "title": "Правая височная кость",
+          "latin": "Os temporale dextrum",
+          "english": "Right temporal bone"
+        },
+        {
+          "id": "temporal-left",
+          "title": "Левая височная кость",
+          "latin": "Os temporale sinistrum",
+          "english": "Left temporal bone"
+        },
+        {
+          "id": "sphenoid",
+          "title": "Клиновидная кость",
+          "latin": "Os sphenoidale",
+          "english": "Sphenoid bone"
+        },
+        {
+          "id": "ethmoid",
+          "title": "Решётчатая кость",
+          "latin": "Os ethmoidale",
+          "english": "Ethmoid"
+        },
+        {
+          "id": "mandible",
+          "title": "Нижняя челюсть",
+          "latin": "Mandibula",
+          "english": "Mandible"
+        },
+        {
+          "id": "maxilla-right",
+          "title": "Правая верхняя челюсть",
+          "latin": "Maxilla dextra",
+          "english": "Right maxilla"
+        },
+        {
+          "id": "maxilla-left",
+          "title": "Левая верхняя челюсть",
+          "latin": "Maxilla sinistra",
+          "english": "Left maxilla"
+        },
+        {
+          "id": "zygomatic-right",
+          "title": "Правая скуловая кость",
+          "latin": "Os zygomaticum dextrum",
+          "english": "Right zygomatic bone"
+        },
+        {
+          "id": "zygomatic-left",
+          "title": "Левая скуловая кость",
+          "latin": "Os zygomaticum sinistrum",
+          "english": "Left zygomatic bone"
+        },
+        {
+          "id": "nasal-right",
+          "title": "Правая носовая кость",
+          "latin": "Os nasale dextrum",
+          "english": "Right nasal bone"
+        },
+        {
+          "id": "nasal-left",
+          "title": "Левая носовая кость",
+          "latin": "Os nasale sinistrum",
+          "english": "Left nasal bone"
+        },
+        {
+          "id": "lacrimal-right",
+          "title": "Правая слёзная кость",
+          "latin": "Os lacrimale dextrum",
+          "english": "Right lacrimal bone"
+        },
+        {
+          "id": "lacrimal-left",
+          "title": "Левая слёзная кость",
+          "latin": "Os lacrimale sinistrum",
+          "english": "Left lacrimal bone"
+        },
+        {
+          "id": "palatine-right",
+          "title": "Правая нёбная кость",
+          "latin": "Os palatinum dextrum",
+          "english": "Right palatine bone"
+        },
+        {
+          "id": "palatine-left",
+          "title": "Левая нёбная кость",
+          "latin": "Os palatinum sinistrum",
+          "english": "Left palatine bone"
+        },
+        {
+          "id": "concha-right",
+          "title": "Правая нижняя носовая раковина",
+          "latin": "Concha nasalis inferior dextra",
+          "english": "Right inferior nasal concha"
+        },
+        {
+          "id": "concha-left",
+          "title": "Левая нижняя носовая раковина",
+          "latin": "Concha nasalis inferior sinistra",
+          "english": "Left inferior nasal concha"
+        },
+        {
+          "id": "vomer",
+          "title": "Сошник",
+          "latin": "Vomer",
+          "english": "Vomer"
+        },
+        {
+          "id": "hyoid",
+          "title": "Подъязычная кость",
+          "latin": "Os hyoideum",
+          "english": "Hyoid bone"
+        }
+      ],
+      "caption": "Учебная визуализация. 23 кости одного взрослого: у каждой своя сетка. Подъязычная кость относится к шее и подписана отдельно. Слуховых косточек и содержимого глазниц нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Лобная кость",
+          "pos": [
+            0.1899,
+            0.161,
+            0.6392
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Затылочная кость",
+          "pos": [
+            -0.0057,
+            -0.2298,
+            -0.8897
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая теменная кость",
+          "pos": [
+            -0.4377,
+            1.0353,
+            -0.53
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая теменная кость",
+          "pos": [
+            0.4233,
+            1.0443,
+            -0.5268
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая височная кость",
+          "pos": [
+            -0.5907,
+            -0.2398,
+            -0.0239
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая височная кость",
+          "pos": [
+            0.5844,
+            -0.241,
+            -0.0264
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Клиновидная кость",
+          "pos": [
+            -0.0018,
+            -0.1445,
+            0.3585
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Решётчатая кость",
+          "pos": [
+            -0.0226,
+            -0.1925,
+            0.663
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Нижняя челюсть",
+          "pos": [
+            -0.2387,
+            -0.9126,
+            0.5972
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая верхняя челюсть",
+          "pos": [
+            -0.2403,
+            -0.5523,
+            0.8207
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая верхняя челюсть",
+          "pos": [
+            0.2366,
+            -0.5586,
+            0.8198
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая скуловая кость",
+          "pos": [
+            -0.5451,
+            -0.2717,
+            0.6763
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая скуловая кость",
+          "pos": [
+            0.4938,
+            -0.2797,
+            0.6717
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая носовая кость",
+          "pos": [
+            -0.0141,
+            -0.1157,
+            1.1009
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая носовая кость",
+          "pos": [
+            -0.0025,
+            -0.1091,
+            1.0577
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая слёзная кость",
+          "pos": [
+            -0.1171,
+            -0.1563,
+            0.8397
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая слёзная кость",
+          "pos": [
+            0.1211,
+            -0.202,
+            0.8213
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая нёбная кость",
+          "pos": [
+            -0.1365,
+            -0.456,
+            0.4925
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая нёбная кость",
+          "pos": [
+            0.1655,
+            -0.4318,
+            0.4784
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая нижняя носовая раковина",
+          "pos": [
+            -0.1287,
+            -0.4396,
+            0.7256
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая нижняя носовая раковина",
+          "pos": [
+            0.1533,
+            -0.425,
+            0.7833
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Сошник",
+          "pos": [
+            -0.008,
+            -0.3815,
+            0.5707
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Подъязычная кость",
+          "pos": [
+            0.0002,
+            -1.1334,
+            0.432
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vertebral-column",
+      "system": "skeletal",
+      "file": "bodyparts3d_vertebral_column.glb",
+      "title": "Позвоночный столб",
+      "latin": "Columna vertebralis",
+      "english": "Vertebral column",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.15,
+        -1
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "atlas",
+        "axis",
+        "cervical-3",
+        "cervical-4",
+        "cervical-5",
+        "cervical-6",
+        "cervical-7",
+        "thoracic-1",
+        "thoracic-2",
+        "thoracic-3",
+        "thoracic-4",
+        "thoracic-5",
+        "thoracic-6",
+        "thoracic-7",
+        "thoracic-8",
+        "thoracic-9",
+        "thoracic-10",
+        "thoracic-11",
+        "thoracic-12",
+        "lumbar-1",
+        "lumbar-2",
+        "lumbar-3",
+        "lumbar-4",
+        "lumbar-5",
+        "sacrum"
+      ],
+      "parts": [
+        {
+          "id": "atlas",
+          "title": "Атлант",
+          "latin": "Atlas",
+          "english": "Atlas (C1)"
+        },
+        {
+          "id": "axis",
+          "title": "Осевой позвонок",
+          "latin": "Axis",
+          "english": "Axis (C2)"
+        },
+        {
+          "id": "cervical-3",
+          "title": "Третий шейный позвонок",
+          "latin": "Vertebra cervicalis III",
+          "english": "Cervical vertebra 3"
+        },
+        {
+          "id": "cervical-4",
+          "title": "Четвёртый шейный позвонок",
+          "latin": "Vertebra cervicalis IV",
+          "english": "Cervical vertebra 4"
+        },
+        {
+          "id": "cervical-5",
+          "title": "Пятый шейный позвонок",
+          "latin": "Vertebra cervicalis V",
+          "english": "Cervical vertebra 5"
+        },
+        {
+          "id": "cervical-6",
+          "title": "Шестой шейный позвонок",
+          "latin": "Vertebra cervicalis VI",
+          "english": "Cervical vertebra 6"
+        },
+        {
+          "id": "cervical-7",
+          "title": "Седьмой шейный позвонок",
+          "latin": "Vertebra cervicalis VII",
+          "english": "Cervical vertebra 7"
+        },
+        {
+          "id": "thoracic-1",
+          "title": "Первый грудной позвонок",
+          "latin": "Vertebra thoracica I",
+          "english": "Thoracic vertebra 1"
+        },
+        {
+          "id": "thoracic-2",
+          "title": "Второй грудной позвонок",
+          "latin": "Vertebra thoracica II",
+          "english": "Thoracic vertebra 2"
+        },
+        {
+          "id": "thoracic-3",
+          "title": "Третий грудной позвонок",
+          "latin": "Vertebra thoracica III",
+          "english": "Thoracic vertebra 3"
+        },
+        {
+          "id": "thoracic-4",
+          "title": "Четвёртый грудной позвонок",
+          "latin": "Vertebra thoracica IV",
+          "english": "Thoracic vertebra 4"
+        },
+        {
+          "id": "thoracic-5",
+          "title": "Пятый грудной позвонок",
+          "latin": "Vertebra thoracica V",
+          "english": "Thoracic vertebra 5"
+        },
+        {
+          "id": "thoracic-6",
+          "title": "Шестой грудной позвонок",
+          "latin": "Vertebra thoracica VI",
+          "english": "Thoracic vertebra 6"
+        },
+        {
+          "id": "thoracic-7",
+          "title": "Седьмой грудной позвонок",
+          "latin": "Vertebra thoracica VII",
+          "english": "Thoracic vertebra 7"
+        },
+        {
+          "id": "thoracic-8",
+          "title": "Восьмой грудной позвонок",
+          "latin": "Vertebra thoracica VIII",
+          "english": "Thoracic vertebra 8"
+        },
+        {
+          "id": "thoracic-9",
+          "title": "Девятый грудной позвонок",
+          "latin": "Vertebra thoracica IX",
+          "english": "Thoracic vertebra 9"
+        },
+        {
+          "id": "thoracic-10",
+          "title": "Десятый грудной позвонок",
+          "latin": "Vertebra thoracica X",
+          "english": "Thoracic vertebra 10"
+        },
+        {
+          "id": "thoracic-11",
+          "title": "Одиннадцатый грудной позвонок",
+          "latin": "Vertebra thoracica XI",
+          "english": "Thoracic vertebra 11"
+        },
+        {
+          "id": "thoracic-12",
+          "title": "Двенадцатый грудной позвонок",
+          "latin": "Vertebra thoracica XII",
+          "english": "Thoracic vertebra 12"
+        },
+        {
+          "id": "lumbar-1",
+          "title": "Первый поясничный позвонок",
+          "latin": "Vertebra lumbalis I",
+          "english": "Lumbar vertebra 1"
+        },
+        {
+          "id": "lumbar-2",
+          "title": "Второй поясничный позвонок",
+          "latin": "Vertebra lumbalis II",
+          "english": "Lumbar vertebra 2"
+        },
+        {
+          "id": "lumbar-3",
+          "title": "Третий поясничный позвонок",
+          "latin": "Vertebra lumbalis III",
+          "english": "Lumbar vertebra 3"
+        },
+        {
+          "id": "lumbar-4",
+          "title": "Четвёртый поясничный позвонок",
+          "latin": "Vertebra lumbalis IV",
+          "english": "Lumbar vertebra 4"
+        },
+        {
+          "id": "lumbar-5",
+          "title": "Пятый поясничный позвонок",
+          "latin": "Vertebra lumbalis V",
+          "english": "Lumbar vertebra 5"
+        },
+        {
+          "id": "sacrum",
+          "title": "Крестец",
+          "latin": "Os sacrum",
+          "english": "Sacrum"
+        }
+      ],
+      "caption": "Учебная визуализация. 24 позвонка и крестец одного взрослого: у каждого своя сетка. Копчика и межпозвоночных дисков в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Атлант",
+          "pos": [
+            -0.0315,
+            1.2149,
+            0.0665
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Осевой позвонок",
+          "pos": [
+            0.0016,
+            1.1392,
+            0.0584
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Третий шейный позвонок",
+          "pos": [
+            0.0103,
+            1.0885,
+            0.0682
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Четвёртый шейный позвонок",
+          "pos": [
+            0.0005,
+            1.0448,
+            0.0729
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Пятый шейный позвонок",
+          "pos": [
+            0.0001,
+            0.9693,
+            0.0792
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Шестой шейный позвонок",
+          "pos": [
+            0.0004,
+            0.9108,
+            0.0759
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Седьмой шейный позвонок",
+          "pos": [
+            0.0059,
+            0.895,
+            0.021
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Первый грудной позвонок",
+          "pos": [
+            0.0037,
+            0.8351,
+            0.0002
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Второй грудной позвонок",
+          "pos": [
+            0.0153,
+            0.7692,
+            -0.019
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Третий грудной позвонок",
+          "pos": [
+            0.0012,
+            0.6926,
+            -0.0554
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Четвёртый грудной позвонок",
+          "pos": [
+            0.0148,
+            0.6105,
+            -0.0803
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Пятый грудной позвонок",
+          "pos": [
+            -0.006,
+            0.5105,
+            -0.1026
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Шестой грудной позвонок",
+          "pos": [
+            -0.0108,
+            0.4193,
+            -0.111
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Седьмой грудной позвонок",
+          "pos": [
+            0.0108,
+            0.3103,
+            -0.118
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Восьмой грудной позвонок",
+          "pos": [
+            -0.0079,
+            0.2016,
+            -0.112
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Девятый грудной позвонок",
+          "pos": [
+            0.0016,
+            0.1066,
+            -0.0971
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Десятый грудной позвонок",
+          "pos": [
+            -0.0148,
+            0.004,
+            -0.071
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Одиннадцатый грудной позвонок",
+          "pos": [
+            0.0189,
+            -0.0994,
+            -0.0397
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Двенадцатый грудной позвонок",
+          "pos": [
+            -0.0125,
+            -0.2042,
+            -0.0134
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Первый поясничный позвонок",
+          "pos": [
+            -0.0098,
+            -0.3076,
+            0.0209
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Второй поясничный позвонок",
+          "pos": [
+            -0.0107,
+            -0.4107,
+            0.0408
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Третий поясничный позвонок",
+          "pos": [
+            -0.0112,
+            -0.5054,
+            0.0369
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Четвёртый поясничный позвонок",
+          "pos": [
+            0.0204,
+            -0.594,
+            0.0194
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Пятый поясничный позвонок",
+          "pos": [
+            -0.0116,
+            -0.7297,
+            0.0136
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Крестец",
+          "pos": [
+            -0.0008,
+            -0.945,
+            -0.0884
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rib-cage",
+      "system": "skeletal",
+      "file": "bodyparts3d_rib_cage.glb",
+      "title": "Грудная клетка",
+      "latin": "Cavea thoracis",
+      "english": "Rib cage",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0.009,
+        0.282,
+        0.959
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "manubrium",
+        "sternal-body",
+        "xiphoid",
+        "rib-right-1",
+        "rib-left-1",
+        "rib-right-2",
+        "rib-left-2",
+        "rib-right-3",
+        "rib-left-3",
+        "rib-right-4",
+        "rib-left-4",
+        "rib-right-5",
+        "rib-left-5",
+        "rib-right-6",
+        "rib-left-6",
+        "rib-right-7",
+        "rib-left-7",
+        "rib-right-8",
+        "rib-left-8",
+        "rib-right-9",
+        "rib-left-9",
+        "rib-right-10",
+        "rib-left-10",
+        "rib-right-11",
+        "rib-left-11",
+        "rib-right-12",
+        "rib-left-12"
+      ],
+      "parts": [
+        {
+          "id": "manubrium",
+          "title": "Рукоятка грудины",
+          "latin": "Manubrium sterni",
+          "english": "Manubrium"
+        },
+        {
+          "id": "sternal-body",
+          "title": "Тело грудины",
+          "latin": "Corpus sterni",
+          "english": "Body of sternum"
+        },
+        {
+          "id": "xiphoid",
+          "title": "Мечевидный отросток",
+          "latin": "Processus xiphoideus",
+          "english": "Xiphoid process"
+        },
+        {
+          "id": "rib-right-1",
+          "title": "Правое первое ребро",
+          "latin": "Costa I dextra",
+          "english": "Right first rib"
+        },
+        {
+          "id": "rib-left-1",
+          "title": "Левое первое ребро",
+          "latin": "Costa I sinistra",
+          "english": "Left first rib"
+        },
+        {
+          "id": "rib-right-2",
+          "title": "Правое второе ребро",
+          "latin": "Costa II dextra",
+          "english": "Right second rib"
+        },
+        {
+          "id": "rib-left-2",
+          "title": "Левое второе ребро",
+          "latin": "Costa II sinistra",
+          "english": "Left second rib"
+        },
+        {
+          "id": "rib-right-3",
+          "title": "Правое третье ребро",
+          "latin": "Costa III dextra",
+          "english": "Right third rib"
+        },
+        {
+          "id": "rib-left-3",
+          "title": "Левое третье ребро",
+          "latin": "Costa III sinistra",
+          "english": "Left third rib"
+        },
+        {
+          "id": "rib-right-4",
+          "title": "Правое четвёртое ребро",
+          "latin": "Costa IV dextra",
+          "english": "Right fourth rib"
+        },
+        {
+          "id": "rib-left-4",
+          "title": "Левое четвёртое ребро",
+          "latin": "Costa IV sinistra",
+          "english": "Left fourth rib"
+        },
+        {
+          "id": "rib-right-5",
+          "title": "Правое пятое ребро",
+          "latin": "Costa V dextra",
+          "english": "Right fifth rib"
+        },
+        {
+          "id": "rib-left-5",
+          "title": "Левое пятое ребро",
+          "latin": "Costa V sinistra",
+          "english": "Left fifth rib"
+        },
+        {
+          "id": "rib-right-6",
+          "title": "Правое шестое ребро",
+          "latin": "Costa VI dextra",
+          "english": "Right sixth rib"
+        },
+        {
+          "id": "rib-left-6",
+          "title": "Левое шестое ребро",
+          "latin": "Costa VI sinistra",
+          "english": "Left sixth rib"
+        },
+        {
+          "id": "rib-right-7",
+          "title": "Правое седьмое ребро",
+          "latin": "Costa VII dextra",
+          "english": "Right seventh rib"
+        },
+        {
+          "id": "rib-left-7",
+          "title": "Левое седьмое ребро",
+          "latin": "Costa VII sinistra",
+          "english": "Left seventh rib"
+        },
+        {
+          "id": "rib-right-8",
+          "title": "Правое восьмое ребро",
+          "latin": "Costa VIII dextra",
+          "english": "Right eighth rib"
+        },
+        {
+          "id": "rib-left-8",
+          "title": "Левое восьмое ребро",
+          "latin": "Costa VIII sinistra",
+          "english": "Left eighth rib"
+        },
+        {
+          "id": "rib-right-9",
+          "title": "Правое девятое ребро",
+          "latin": "Costa IX dextra",
+          "english": "Right ninth rib"
+        },
+        {
+          "id": "rib-left-9",
+          "title": "Левое девятое ребро",
+          "latin": "Costa IX sinistra",
+          "english": "Left ninth rib"
+        },
+        {
+          "id": "rib-right-10",
+          "title": "Правое десятое ребро",
+          "latin": "Costa X dextra",
+          "english": "Right tenth rib"
+        },
+        {
+          "id": "rib-left-10",
+          "title": "Левое десятое ребро",
+          "latin": "Costa X sinistra",
+          "english": "Left tenth rib"
+        },
+        {
+          "id": "rib-right-11",
+          "title": "Правое одиннадцатое ребро",
+          "latin": "Costa XI dextra",
+          "english": "Right eleventh rib"
+        },
+        {
+          "id": "rib-left-11",
+          "title": "Левое одиннадцатое ребро",
+          "latin": "Costa XI sinistra",
+          "english": "Left eleventh rib"
+        },
+        {
+          "id": "rib-right-12",
+          "title": "Правое двенадцатое ребро",
+          "latin": "Costa XII dextra",
+          "english": "Right twelfth rib"
+        },
+        {
+          "id": "rib-left-12",
+          "title": "Левое двенадцатое ребро",
+          "latin": "Costa XII sinistra",
+          "english": "Left twelfth rib"
+        }
+      ],
+      "caption": "Учебная визуализация. 24 ребра и три части грудины одного взрослого: у каждой своя сетка. Рёберных хрящей в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Рукоятка грудины",
+          "pos": [
+            0.0027,
+            0.6971,
+            0.3123
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Тело грудины",
+          "pos": [
+            0.005,
+            0.2662,
+            0.6302
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Мечевидный отросток",
+          "pos": [
+            0.006,
+            -0.1041,
+            0.6923
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое первое ребро",
+          "pos": [
+            -0.3207,
+            1.0861,
+            -0.1463
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое первое ребро",
+          "pos": [
+            0.315,
+            1.0937,
+            -0.1504
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое второе ребро",
+          "pos": [
+            -0.497,
+            0.9839,
+            -0.1772
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое второе ребро",
+          "pos": [
+            0.4979,
+            0.9831,
+            -0.1757
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое третье ребро",
+          "pos": [
+            -0.6572,
+            0.8014,
+            -0.2081
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое третье ребро",
+          "pos": [
+            0.6535,
+            0.8089,
+            -0.2201
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое четвёртое ребро",
+          "pos": [
+            -0.7202,
+            0.5695,
+            -0.2056
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое четвёртое ребро",
+          "pos": [
+            0.7182,
+            0.579,
+            -0.2131
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое пятое ребро",
+          "pos": [
+            -0.7601,
+            0.3881,
+            -0.3209
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое пятое ребро",
+          "pos": [
+            0.7605,
+            0.3959,
+            -0.3205
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое шестое ребро",
+          "pos": [
+            -0.8063,
+            0.1596,
+            -0.3215
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое шестое ребро",
+          "pos": [
+            0.8044,
+            0.1471,
+            -0.3283
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое седьмое ребро",
+          "pos": [
+            -0.781,
+            -0.0578,
+            -0.4254
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое седьмое ребро",
+          "pos": [
+            0.7734,
+            -0.0539,
+            -0.4391
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое восьмое ребро",
+          "pos": [
+            -0.7295,
+            -0.2614,
+            -0.4337
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое восьмое ребро",
+          "pos": [
+            0.7168,
+            -0.2776,
+            -0.4536
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое девятое ребро",
+          "pos": [
+            -0.6442,
+            -0.4436,
+            -0.542
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое девятое ребро",
+          "pos": [
+            0.6546,
+            -0.4504,
+            -0.5301
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое десятое ребро",
+          "pos": [
+            -0.562,
+            -0.6362,
+            -0.5738
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое десятое ребро",
+          "pos": [
+            0.5506,
+            -0.6307,
+            -0.5802
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое одиннадцатое ребро",
+          "pos": [
+            -0.5355,
+            -0.8414,
+            -0.5071
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое одиннадцатое ребро",
+          "pos": [
+            0.5201,
+            -0.8189,
+            -0.52
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правое двенадцатое ребро",
+          "pos": [
+            -0.321,
+            -0.895,
+            -0.4881
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левое двенадцатое ребро",
+          "pos": [
+            0.3156,
+            -0.8979,
+            -0.4881
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bony-pelvis",
+      "system": "skeletal",
+      "file": "bodyparts3d_bony_pelvis.glb",
+      "title": "Таз",
+      "latin": "Pelvis ossea",
+      "english": "Bony pelvis",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "hip-right",
+        "hip-left",
+        "sacrum"
+      ],
+      "parts": [
+        {
+          "id": "hip-right",
+          "title": "Правая тазовая кость",
+          "latin": "Os coxae dextrum",
+          "english": "Right hip bone"
+        },
+        {
+          "id": "hip-left",
+          "title": "Левая тазовая кость",
+          "latin": "Os coxae sinistrum",
+          "english": "Left hip bone"
+        },
+        {
+          "id": "sacrum",
+          "title": "Крестец",
+          "latin": "Os sacrum",
+          "english": "Sacrum"
+        }
+      ],
+      "caption": "Учебная визуализация. Две тазовые кости и крестец одного взрослого. Подвздошная, седалищная и лобковая сращены в тазовую кость и отдельными сетками не размечены. Копчика в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Правая тазовая кость",
+          "pos": [
+            -0.5526,
+            -0.0245,
+            0.0423
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая тазовая кость",
+          "pos": [
+            0.5536,
+            -0.0336,
+            0.0771
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Крестец",
+          "pos": [
+            -0.0075,
+            0.1127,
+            -0.3157
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper-limb",
+      "system": "skeletal",
+      "file": "bodyparts3d_upper_limb.glb",
+      "title": "Верхняя конечность",
+      "latin": "Membrum superius",
+      "english": "Upper limb",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        -0.019,
+        0.513,
+        0.858
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "clavicle-right",
+        "clavicle-left",
+        "scapula-right",
+        "scapula-left",
+        "humerus-right",
+        "humerus-left",
+        "radius-right",
+        "radius-left",
+        "ulna-right",
+        "ulna-left"
+      ],
+      "parts": [
+        {
+          "id": "clavicle-right",
+          "title": "Правая ключица",
+          "latin": "Clavicula dextra",
+          "english": "Right clavicle"
+        },
+        {
+          "id": "clavicle-left",
+          "title": "Левая ключица",
+          "latin": "Clavicula sinistra",
+          "english": "Left clavicle"
+        },
+        {
+          "id": "scapula-right",
+          "title": "Правая лопатка",
+          "latin": "Scapula dextra",
+          "english": "Right scapula"
+        },
+        {
+          "id": "scapula-left",
+          "title": "Левая лопатка",
+          "latin": "Scapula sinistra",
+          "english": "Left scapula"
+        },
+        {
+          "id": "humerus-right",
+          "title": "Правая плечевая кость",
+          "latin": "Humerus dexter",
+          "english": "Right humerus"
+        },
+        {
+          "id": "humerus-left",
+          "title": "Левая плечевая кость",
+          "latin": "Humerus sinister",
+          "english": "Left humerus"
+        },
+        {
+          "id": "radius-right",
+          "title": "Правая лучевая кость",
+          "latin": "Radius dexter",
+          "english": "Right radius"
+        },
+        {
+          "id": "radius-left",
+          "title": "Левая лучевая кость",
+          "latin": "Radius sinister",
+          "english": "Left radius"
+        },
+        {
+          "id": "ulna-right",
+          "title": "Правая локтевая кость",
+          "latin": "Ulna dextra",
+          "english": "Right ulna"
+        },
+        {
+          "id": "ulna-left",
+          "title": "Левая локтевая кость",
+          "latin": "Ulna sinistra",
+          "english": "Left ulna"
+        }
+      ],
+      "caption": "Учебная визуализация. Ключицы, лопатки, плечевые, лучевые и локтевые кости одного взрослого: у каждой своя сетка. Костей кисти в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Правая ключица",
+          "pos": [
+            -0.3504,
+            1.1441,
+            0.1329
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая ключица",
+          "pos": [
+            0.3481,
+            1.1406,
+            0.1364
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая лопатка",
+          "pos": [
+            -0.531,
+            0.9966,
+            -0.1124
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая лопатка",
+          "pos": [
+            0.5317,
+            0.994,
+            -0.1145
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая плечевая кость",
+          "pos": [
+            -0.8215,
+            0.5438,
+            0.0062
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая плечевая кость",
+          "pos": [
+            0.8312,
+            0.483,
+            -0.0012
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая лучевая кость",
+          "pos": [
+            -1.1203,
+            -0.8216,
+            0.1162
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая лучевая кость",
+          "pos": [
+            1.0898,
+            -0.7388,
+            0.0928
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая локтевая кость",
+          "pos": [
+            -0.9802,
+            -0.5148,
+            0.0285
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая локтевая кость",
+          "pos": [
+            0.9864,
+            -0.5521,
+            0.0387
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lower-limb",
+      "system": "skeletal",
+      "file": "bodyparts3d_lower_limb.glb",
+      "title": "Нижняя конечность",
+      "latin": "Membrum inferius",
+      "english": "Lower limb",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "femur-right",
+        "femur-left",
+        "patella-right",
+        "patella-left",
+        "tibia-right",
+        "tibia-left",
+        "fibula-right",
+        "fibula-left"
+      ],
+      "parts": [
+        {
+          "id": "femur-right",
+          "title": "Правая бедренная кость",
+          "latin": "Femur dextrum",
+          "english": "Right femur"
+        },
+        {
+          "id": "femur-left",
+          "title": "Левая бедренная кость",
+          "latin": "Femur sinistrum",
+          "english": "Left femur"
+        },
+        {
+          "id": "patella-right",
+          "title": "Правый надколенник",
+          "latin": "Patella dextra",
+          "english": "Right patella"
+        },
+        {
+          "id": "patella-left",
+          "title": "Левый надколенник",
+          "latin": "Patella sinistra",
+          "english": "Left patella"
+        },
+        {
+          "id": "tibia-right",
+          "title": "Правая большеберцовая кость",
+          "latin": "Tibia dextra",
+          "english": "Right tibia"
+        },
+        {
+          "id": "tibia-left",
+          "title": "Левая большеберцовая кость",
+          "latin": "Tibia sinistra",
+          "english": "Left tibia"
+        },
+        {
+          "id": "fibula-right",
+          "title": "Правая малоберцовая кость",
+          "latin": "Fibula dextra",
+          "english": "Right fibula"
+        },
+        {
+          "id": "fibula-left",
+          "title": "Левая малоберцовая кость",
+          "latin": "Fibula sinistra",
+          "english": "Left fibula"
+        }
+      ],
+      "caption": "Учебная визуализация. Бедренные кости, надколенники, большеберцовые и малоберцовые кости одного взрослого: у каждой своя сетка. Костей стопы в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Правая бедренная кость",
+          "pos": [
+            -0.2679,
+            0.5856,
+            -0.0058
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая бедренная кость",
+          "pos": [
+            0.2686,
+            0.5912,
+            -0.0067
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правый надколенник",
+          "pos": [
+            -0.2506,
+            -0.0681,
+            0.0684
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левый надколенник",
+          "pos": [
+            0.2413,
+            -0.0562,
+            0.0672
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая большеберцовая кость",
+          "pos": [
+            -0.2051,
+            -0.5481,
+            -0.0072
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая большеберцовая кость",
+          "pos": [
+            0.2279,
+            -0.5309,
+            -0.0197
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая малоберцовая кость",
+          "pos": [
+            -0.2867,
+            -0.7093,
+            -0.062
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая малоберцовая кость",
+          "pos": [
+            0.288,
+            -0.7105,
+            -0.0613
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hand",
+      "system": "skeletal",
+      "file": "bodyparts3d_hand.glb",
+      "title": "Кисть",
+      "latin": "Manus",
+      "english": "Hand",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "scaphoid-right",
+        "scaphoid-left",
+        "lunate-right",
+        "lunate-left",
+        "triquetral-right",
+        "triquetral-left",
+        "pisiform-right",
+        "pisiform-left",
+        "trapezium-right",
+        "trapezium-left",
+        "trapezoid-right",
+        "trapezoid-left",
+        "capitate-right",
+        "capitate-left",
+        "hamate-right",
+        "hamate-left",
+        "mc-1-right",
+        "mc-1-left",
+        "mc-2-right",
+        "mc-2-left",
+        "mc-3-right",
+        "mc-3-left",
+        "mc-4-right",
+        "mc-4-left",
+        "mc-5-right",
+        "mc-5-left",
+        "ph-thumb-proximal-right",
+        "ph-thumb-proximal-left",
+        "ph-thumb-distal-right",
+        "ph-thumb-distal-left",
+        "ph-index-proximal-right",
+        "ph-index-proximal-left",
+        "ph-index-middle-right",
+        "ph-index-middle-left",
+        "ph-index-distal-right",
+        "ph-index-distal-left",
+        "ph-middle-proximal-right",
+        "ph-middle-proximal-left",
+        "ph-middle-middle-right",
+        "ph-middle-middle-left",
+        "ph-middle-distal-right",
+        "ph-middle-distal-left",
+        "ph-ring-proximal-right",
+        "ph-ring-proximal-left",
+        "ph-ring-middle-right",
+        "ph-ring-middle-left",
+        "ph-ring-distal-right",
+        "ph-ring-distal-left",
+        "ph-little-proximal-right",
+        "ph-little-proximal-left",
+        "ph-little-middle-right",
+        "ph-little-middle-left",
+        "ph-little-distal-right",
+        "ph-little-distal-left"
+      ],
+      "parts": [
+        {
+          "id": "scaphoid-right",
+          "title": "Правая ладьевидная кость кисти",
+          "latin": "Os scaphoideum dextrum",
+          "english": "Right scaphoid"
+        },
+        {
+          "id": "scaphoid-left",
+          "title": "Левая ладьевидная кость кисти",
+          "latin": "Os scaphoideum sinistrum",
+          "english": "Left scaphoid"
+        },
+        {
+          "id": "lunate-right",
+          "title": "Правая полулунная кость",
+          "latin": "Os lunatum dextrum",
+          "english": "Right lunate"
+        },
+        {
+          "id": "lunate-left",
+          "title": "Левая полулунная кость",
+          "latin": "Os lunatum sinistrum",
+          "english": "Left lunate"
+        },
+        {
+          "id": "triquetral-right",
+          "title": "Правая трёхгранная кость",
+          "latin": "Os triquetrum dextrum",
+          "english": "Right triquetral bone"
+        },
+        {
+          "id": "triquetral-left",
+          "title": "Левая трёхгранная кость",
+          "latin": "Os triquetrum sinistrum",
+          "english": "Left triquetral bone"
+        },
+        {
+          "id": "pisiform-right",
+          "title": "Правая гороховидная кость",
+          "latin": "Os pisiforme dextrum",
+          "english": "Right pisiform"
+        },
+        {
+          "id": "pisiform-left",
+          "title": "Левая гороховидная кость",
+          "latin": "Os pisiforme sinistrum",
+          "english": "Left pisiform"
+        },
+        {
+          "id": "trapezium-right",
+          "title": "Правая кость-трапеция",
+          "latin": "Os trapezium dextrum",
+          "english": "Right trapezium"
+        },
+        {
+          "id": "trapezium-left",
+          "title": "Левая кость-трапеция",
+          "latin": "Os trapezium sinistrum",
+          "english": "Left trapezium"
+        },
+        {
+          "id": "trapezoid-right",
+          "title": "Правая трапециевидная кость",
+          "latin": "Os trapezoideum dextrum",
+          "english": "Right trapezoid"
+        },
+        {
+          "id": "trapezoid-left",
+          "title": "Левая трапециевидная кость",
+          "latin": "Os trapezoideum sinistrum",
+          "english": "Left trapezoid"
+        },
+        {
+          "id": "capitate-right",
+          "title": "Правая головчатая кость",
+          "latin": "Os capitatum dextrum",
+          "english": "Right capitate"
+        },
+        {
+          "id": "capitate-left",
+          "title": "Левая головчатая кость",
+          "latin": "Os capitatum sinistrum",
+          "english": "Left capitate"
+        },
+        {
+          "id": "hamate-right",
+          "title": "Правая крючковидная кость",
+          "latin": "Os hamatum dextrum",
+          "english": "Right hamate"
+        },
+        {
+          "id": "hamate-left",
+          "title": "Левая крючковидная кость",
+          "latin": "Os hamatum sinistrum",
+          "english": "Left hamate"
+        },
+        {
+          "id": "mc-1-right",
+          "title": "Правая I пястная кость",
+          "latin": "Os metacarpale I dextrum",
+          "english": "Right first metacarpal"
+        },
+        {
+          "id": "mc-1-left",
+          "title": "Левая I пястная кость",
+          "latin": "Os metacarpale I sinistrum",
+          "english": "Left first metacarpal"
+        },
+        {
+          "id": "mc-2-right",
+          "title": "Правая II пястная кость",
+          "latin": "Os metacarpale II dextrum",
+          "english": "Right second metacarpal"
+        },
+        {
+          "id": "mc-2-left",
+          "title": "Левая II пястная кость",
+          "latin": "Os metacarpale II sinistrum",
+          "english": "Left second metacarpal"
+        },
+        {
+          "id": "mc-3-right",
+          "title": "Правая III пястная кость",
+          "latin": "Os metacarpale III dextrum",
+          "english": "Right third metacarpal"
+        },
+        {
+          "id": "mc-3-left",
+          "title": "Левая III пястная кость",
+          "latin": "Os metacarpale III sinistrum",
+          "english": "Left third metacarpal"
+        },
+        {
+          "id": "mc-4-right",
+          "title": "Правая IV пястная кость",
+          "latin": "Os metacarpale IV dextrum",
+          "english": "Right fourth metacarpal"
+        },
+        {
+          "id": "mc-4-left",
+          "title": "Левая IV пястная кость",
+          "latin": "Os metacarpale IV sinistrum",
+          "english": "Left fourth metacarpal"
+        },
+        {
+          "id": "mc-5-right",
+          "title": "Правая V пястная кость",
+          "latin": "Os metacarpale V dextrum",
+          "english": "Right fifth metacarpal"
+        },
+        {
+          "id": "mc-5-left",
+          "title": "Левая V пястная кость",
+          "latin": "Os metacarpale V sinistrum",
+          "english": "Left fifth metacarpal"
+        },
+        {
+          "id": "ph-thumb-proximal-right",
+          "title": "Правая проксимальная фаланга большого пальца",
+          "latin": "Phalanx proximalis pollicis dextra",
+          "english": "Right proximal phalanx of the thumb"
+        },
+        {
+          "id": "ph-thumb-proximal-left",
+          "title": "Левая проксимальная фаланга большого пальца",
+          "latin": "Phalanx proximalis pollicis sinistra",
+          "english": "Left proximal phalanx of the thumb"
+        },
+        {
+          "id": "ph-thumb-distal-right",
+          "title": "Правая дистальная фаланга большого пальца",
+          "latin": "Phalanx distalis pollicis dextra",
+          "english": "Right distal phalanx of the thumb"
+        },
+        {
+          "id": "ph-thumb-distal-left",
+          "title": "Левая дистальная фаланга большого пальца",
+          "latin": "Phalanx distalis pollicis sinistra",
+          "english": "Left distal phalanx of the thumb"
+        },
+        {
+          "id": "ph-index-proximal-right",
+          "title": "Правая проксимальная фаланга указательного пальца",
+          "latin": "Phalanx proximalis indicis dextra",
+          "english": "Right proximal phalanx of the index finger"
+        },
+        {
+          "id": "ph-index-proximal-left",
+          "title": "Левая проксимальная фаланга указательного пальца",
+          "latin": "Phalanx proximalis indicis sinistra",
+          "english": "Left proximal phalanx of the index finger"
+        },
+        {
+          "id": "ph-index-middle-right",
+          "title": "Правая средняя фаланга указательного пальца",
+          "latin": "Phalanx media indicis dextra",
+          "english": "Right middle phalanx of the index finger"
+        },
+        {
+          "id": "ph-index-middle-left",
+          "title": "Левая средняя фаланга указательного пальца",
+          "latin": "Phalanx media indicis sinistra",
+          "english": "Left middle phalanx of the index finger"
+        },
+        {
+          "id": "ph-index-distal-right",
+          "title": "Правая дистальная фаланга указательного пальца",
+          "latin": "Phalanx distalis indicis dextra",
+          "english": "Right distal phalanx of the index finger"
+        },
+        {
+          "id": "ph-index-distal-left",
+          "title": "Левая дистальная фаланга указательного пальца",
+          "latin": "Phalanx distalis indicis sinistra",
+          "english": "Left distal phalanx of the index finger"
+        },
+        {
+          "id": "ph-middle-proximal-right",
+          "title": "Правая проксимальная фаланга среднего пальца",
+          "latin": "Phalanx proximalis digiti medii dextra",
+          "english": "Right proximal phalanx of the middle finger"
+        },
+        {
+          "id": "ph-middle-proximal-left",
+          "title": "Левая проксимальная фаланга среднего пальца",
+          "latin": "Phalanx proximalis digiti medii sinistra",
+          "english": "Left proximal phalanx of the middle finger"
+        },
+        {
+          "id": "ph-middle-middle-right",
+          "title": "Правая средняя фаланга среднего пальца",
+          "latin": "Phalanx media digiti medii dextra",
+          "english": "Right middle phalanx of the middle finger"
+        },
+        {
+          "id": "ph-middle-middle-left",
+          "title": "Левая средняя фаланга среднего пальца",
+          "latin": "Phalanx media digiti medii sinistra",
+          "english": "Left middle phalanx of the middle finger"
+        },
+        {
+          "id": "ph-middle-distal-right",
+          "title": "Правая дистальная фаланга среднего пальца",
+          "latin": "Phalanx distalis digiti medii dextra",
+          "english": "Right distal phalanx of the middle finger"
+        },
+        {
+          "id": "ph-middle-distal-left",
+          "title": "Левая дистальная фаланга среднего пальца",
+          "latin": "Phalanx distalis digiti medii sinistra",
+          "english": "Left distal phalanx of the middle finger"
+        },
+        {
+          "id": "ph-ring-proximal-right",
+          "title": "Правая проксимальная фаланга безымянного пальца",
+          "latin": "Phalanx proximalis digiti anularis dextra",
+          "english": "Right proximal phalanx of the ring finger"
+        },
+        {
+          "id": "ph-ring-proximal-left",
+          "title": "Левая проксимальная фаланга безымянного пальца",
+          "latin": "Phalanx proximalis digiti anularis sinistra",
+          "english": "Left proximal phalanx of the ring finger"
+        },
+        {
+          "id": "ph-ring-middle-right",
+          "title": "Правая средняя фаланга безымянного пальца",
+          "latin": "Phalanx media digiti anularis dextra",
+          "english": "Right middle phalanx of the ring finger"
+        },
+        {
+          "id": "ph-ring-middle-left",
+          "title": "Левая средняя фаланга безымянного пальца",
+          "latin": "Phalanx media digiti anularis sinistra",
+          "english": "Left middle phalanx of the ring finger"
+        },
+        {
+          "id": "ph-ring-distal-right",
+          "title": "Правая дистальная фаланга безымянного пальца",
+          "latin": "Phalanx distalis digiti anularis dextra",
+          "english": "Right distal phalanx of the ring finger"
+        },
+        {
+          "id": "ph-ring-distal-left",
+          "title": "Левая дистальная фаланга безымянного пальца",
+          "latin": "Phalanx distalis digiti anularis sinistra",
+          "english": "Left distal phalanx of the ring finger"
+        },
+        {
+          "id": "ph-little-proximal-right",
+          "title": "Правая проксимальная фаланга мизинца",
+          "latin": "Phalanx proximalis digiti minimi dextra",
+          "english": "Right proximal phalanx of the little finger"
+        },
+        {
+          "id": "ph-little-proximal-left",
+          "title": "Левая проксимальная фаланга мизинца",
+          "latin": "Phalanx proximalis digiti minimi sinistra",
+          "english": "Left proximal phalanx of the little finger"
+        },
+        {
+          "id": "ph-little-middle-right",
+          "title": "Правая средняя фаланга мизинца",
+          "latin": "Phalanx media digiti minimi dextra",
+          "english": "Right middle phalanx of the little finger"
+        },
+        {
+          "id": "ph-little-middle-left",
+          "title": "Левая средняя фаланга мизинца",
+          "latin": "Phalanx media digiti minimi sinistra",
+          "english": "Left middle phalanx of the little finger"
+        },
+        {
+          "id": "ph-little-distal-right",
+          "title": "Правая дистальная фаланга мизинца",
+          "latin": "Phalanx distalis digiti minimi dextra",
+          "english": "Right distal phalanx of the little finger"
+        },
+        {
+          "id": "ph-little-distal-left",
+          "title": "Левая дистальная фаланга мизинца",
+          "latin": "Phalanx distalis digiti minimi sinistra",
+          "english": "Left distal phalanx of the little finger"
+        }
+      ],
+      "caption": "Учебная визуализация. 54 кости обеих кистей одного взрослого: у каждой своя сетка. Кисти поставлены рядом, не на ширине плеч. Сесамовидных костей в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Правая ладьевидная кость кисти",
+          "pos": [
+            -0.679,
+            0.6397,
+            -0.2779
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая ладьевидная кость кисти",
+          "pos": [
+            0.6867,
+            0.6215,
+            -0.3214
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая полулунная кость",
+          "pos": [
+            -0.5562,
+            0.631,
+            -0.3027
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая полулунная кость",
+          "pos": [
+            0.5589,
+            0.6337,
+            -0.2994
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая трёхгранная кость",
+          "pos": [
+            -0.4736,
+            0.5413,
+            -0.2775
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая трёхгранная кость",
+          "pos": [
+            0.471,
+            0.5422,
+            -0.2822
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая гороховидная кость",
+          "pos": [
+            -0.4325,
+            0.5553,
+            -0.1582
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая гороховидная кость",
+          "pos": [
+            0.427,
+            0.5609,
+            -0.1697
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая кость-трапеция",
+          "pos": [
+            -0.7672,
+            0.5509,
+            -0.2115
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая кость-трапеция",
+          "pos": [
+            0.761,
+            0.5516,
+            -0.2122
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая трапециевидная кость",
+          "pos": [
+            -0.7175,
+            0.5111,
+            -0.3131
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая трапециевидная кость",
+          "pos": [
+            0.7152,
+            0.5097,
+            -0.3111
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая головчатая кость",
+          "pos": [
+            -0.6465,
+            0.5611,
+            -0.3388
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая головчатая кость",
+          "pos": [
+            0.5979,
+            0.5346,
+            -0.3004
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая крючковидная кость",
+          "pos": [
+            -0.5557,
+            0.479,
+            -0.2584
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая крючковидная кость",
+          "pos": [
+            0.5669,
+            0.5234,
+            -0.2603
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая I пястная кость",
+          "pos": [
+            -0.964,
+            0.3933,
+            -0.1121
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая I пястная кость",
+          "pos": [
+            0.9645,
+            0.3912,
+            -0.1121
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая II пястная кость",
+          "pos": [
+            -0.8192,
+            0.2152,
+            -0.2084
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая II пястная кость",
+          "pos": [
+            0.8029,
+            0.2458,
+            -0.2124
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая III пястная кость",
+          "pos": [
+            -0.6908,
+            0.2343,
+            -0.2311
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая III пястная кость",
+          "pos": [
+            0.6719,
+            0.2348,
+            -0.2349
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая IV пястная кость",
+          "pos": [
+            -0.567,
+            0.2578,
+            -0.2343
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая IV пястная кость",
+          "pos": [
+            0.5894,
+            0.2182,
+            -0.2496
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая V пястная кость",
+          "pos": [
+            -0.4394,
+            0.2325,
+            -0.1839
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая V пястная кость",
+          "pos": [
+            0.4407,
+            0.2192,
+            -0.1786
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга большого пальца",
+          "pos": [
+            -1.1053,
+            0.1581,
+            0.0135
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга большого пальца",
+          "pos": [
+            1.108,
+            0.1951,
+            0.0126
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга большого пальца",
+          "pos": [
+            -1.1771,
+            -0.0036,
+            0.1357
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга большого пальца",
+          "pos": [
+            1.2188,
+            -0.0246,
+            0.1218
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга указательного пальца",
+          "pos": [
+            -1.0156,
+            -0.2571,
+            -0.0671
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга указательного пальца",
+          "pos": [
+            0.989,
+            -0.2694,
+            -0.0441
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга указательного пальца",
+          "pos": [
+            -1.0334,
+            -0.4838,
+            0.0954
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга указательного пальца",
+          "pos": [
+            1.0431,
+            -0.4556,
+            0.0882
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга указательного пальца",
+          "pos": [
+            -1.0769,
+            -0.5803,
+            0.2264
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга указательного пальца",
+          "pos": [
+            1.0795,
+            -0.5703,
+            0.2365
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга среднего пальца",
+          "pos": [
+            -0.7371,
+            -0.2554,
+            -0.0211
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга среднего пальца",
+          "pos": [
+            0.7299,
+            -0.2804,
+            -0.0068
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга среднего пальца",
+          "pos": [
+            -0.8017,
+            -0.5011,
+            0.1462
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга среднего пальца",
+          "pos": [
+            0.8233,
+            -0.5346,
+            0.1584
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга среднего пальца",
+          "pos": [
+            -0.8421,
+            -0.6457,
+            0.3073
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга среднего пальца",
+          "pos": [
+            0.819,
+            -0.6313,
+            0.2977
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга безымянного пальца",
+          "pos": [
+            -0.5647,
+            -0.214,
+            -0.029
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга безымянного пальца",
+          "pos": [
+            0.551,
+            -0.1808,
+            -0.0457
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга безымянного пальца",
+          "pos": [
+            -0.572,
+            -0.4542,
+            0.1452
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга безымянного пальца",
+          "pos": [
+            0.5644,
+            -0.4569,
+            0.146
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга безымянного пальца",
+          "pos": [
+            -0.5624,
+            -0.5653,
+            0.3038
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга безымянного пальца",
+          "pos": [
+            0.5747,
+            -0.5552,
+            0.302
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга мизинца",
+          "pos": [
+            -0.3674,
+            -0.115,
+            -0.0303
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга мизинца",
+          "pos": [
+            0.4138,
+            -0.1022,
+            -0.0392
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга мизинца",
+          "pos": [
+            -0.3588,
+            -0.3042,
+            0.0972
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга мизинца",
+          "pos": [
+            0.3712,
+            -0.331,
+            0.1003
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга мизинца",
+          "pos": [
+            -0.3477,
+            -0.4461,
+            0.1892
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга мизинца",
+          "pos": [
+            0.3464,
+            -0.4609,
+            0.215
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foot",
+      "system": "skeletal",
+      "file": "bodyparts3d_foot.glb",
+      "title": "Стопа",
+      "latin": "Pes",
+      "english": "Foot",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#f3eadf",
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "meshes": [
+        "talus-right",
+        "talus-left",
+        "calcaneus-right",
+        "calcaneus-left",
+        "navicular-right",
+        "navicular-left",
+        "cuboid-right",
+        "cuboid-left",
+        "cuneiform-medial-right",
+        "cuneiform-medial-left",
+        "cuneiform-intermediate-right",
+        "cuneiform-intermediate-left",
+        "cuneiform-lateral-right",
+        "cuneiform-lateral-left",
+        "mt-1-right",
+        "mt-1-left",
+        "mt-2-right",
+        "mt-2-left",
+        "mt-3-right",
+        "mt-3-left",
+        "mt-4-right",
+        "mt-4-left",
+        "mt-5-right",
+        "mt-5-left",
+        "ph-hallux-proximal-right",
+        "ph-hallux-proximal-left",
+        "ph-hallux-distal-right",
+        "ph-hallux-distal-left",
+        "ph-toe2-proximal-right",
+        "ph-toe2-proximal-left",
+        "ph-toe2-middle-right",
+        "ph-toe2-middle-left",
+        "ph-toe2-distal-right",
+        "ph-toe2-distal-left",
+        "ph-toe3-proximal-right",
+        "ph-toe3-proximal-left",
+        "ph-toe3-middle-right",
+        "ph-toe3-middle-left",
+        "ph-toe3-distal-right",
+        "ph-toe3-distal-left",
+        "ph-toe4-proximal-right",
+        "ph-toe4-proximal-left",
+        "ph-toe4-middle-right",
+        "ph-toe4-middle-left",
+        "ph-toe4-distal-right",
+        "ph-toe4-distal-left",
+        "ph-toe5-proximal-right",
+        "ph-toe5-proximal-left",
+        "ph-toe5-middle-right",
+        "ph-toe5-middle-left",
+        "ph-toe5-distal-right",
+        "ph-toe5-distal-left"
+      ],
+      "parts": [
+        {
+          "id": "talus-right",
+          "title": "Правая таранная кость",
+          "latin": "Talus dexter",
+          "english": "Right talus"
+        },
+        {
+          "id": "talus-left",
+          "title": "Левая таранная кость",
+          "latin": "Talus sinister",
+          "english": "Left talus"
+        },
+        {
+          "id": "calcaneus-right",
+          "title": "Правая пяточная кость",
+          "latin": "Calcaneus dexter",
+          "english": "Right calcaneus"
+        },
+        {
+          "id": "calcaneus-left",
+          "title": "Левая пяточная кость",
+          "latin": "Calcaneus sinister",
+          "english": "Left calcaneus"
+        },
+        {
+          "id": "navicular-right",
+          "title": "Правая ладьевидная кость стопы",
+          "latin": "Os naviculare dextrum",
+          "english": "Right navicular"
+        },
+        {
+          "id": "navicular-left",
+          "title": "Левая ладьевидная кость стопы",
+          "latin": "Os naviculare sinistrum",
+          "english": "Left navicular"
+        },
+        {
+          "id": "cuboid-right",
+          "title": "Правая кубовидная кость",
+          "latin": "Os cuboideum dextrum",
+          "english": "Right cuboid"
+        },
+        {
+          "id": "cuboid-left",
+          "title": "Левая кубовидная кость",
+          "latin": "Os cuboideum sinistrum",
+          "english": "Left cuboid"
+        },
+        {
+          "id": "cuneiform-medial-right",
+          "title": "Правая медиальная клиновидная кость",
+          "latin": "Os cuneiforme mediale dextrum",
+          "english": "Right medial cuneiform"
+        },
+        {
+          "id": "cuneiform-medial-left",
+          "title": "Левая медиальная клиновидная кость",
+          "latin": "Os cuneiforme mediale sinistrum",
+          "english": "Left medial cuneiform"
+        },
+        {
+          "id": "cuneiform-intermediate-right",
+          "title": "Правая промежуточная клиновидная кость",
+          "latin": "Os cuneiforme intermedium dextrum",
+          "english": "Right intermediate cuneiform"
+        },
+        {
+          "id": "cuneiform-intermediate-left",
+          "title": "Левая промежуточная клиновидная кость",
+          "latin": "Os cuneiforme intermedium sinistrum",
+          "english": "Left intermediate cuneiform"
+        },
+        {
+          "id": "cuneiform-lateral-right",
+          "title": "Правая латеральная клиновидная кость",
+          "latin": "Os cuneiforme laterale dextrum",
+          "english": "Right lateral cuneiform"
+        },
+        {
+          "id": "cuneiform-lateral-left",
+          "title": "Левая латеральная клиновидная кость",
+          "latin": "Os cuneiforme laterale sinistrum",
+          "english": "Left lateral cuneiform"
+        },
+        {
+          "id": "mt-1-right",
+          "title": "Правая I плюсневая кость",
+          "latin": "Os metatarsale I dextrum",
+          "english": "Right first metatarsal"
+        },
+        {
+          "id": "mt-1-left",
+          "title": "Левая I плюсневая кость",
+          "latin": "Os metatarsale I sinistrum",
+          "english": "Left first metatarsal"
+        },
+        {
+          "id": "mt-2-right",
+          "title": "Правая II плюсневая кость",
+          "latin": "Os metatarsale II dextrum",
+          "english": "Right second metatarsal"
+        },
+        {
+          "id": "mt-2-left",
+          "title": "Левая II плюсневая кость",
+          "latin": "Os metatarsale II sinistrum",
+          "english": "Left second metatarsal"
+        },
+        {
+          "id": "mt-3-right",
+          "title": "Правая III плюсневая кость",
+          "latin": "Os metatarsale III dextrum",
+          "english": "Right third metatarsal"
+        },
+        {
+          "id": "mt-3-left",
+          "title": "Левая III плюсневая кость",
+          "latin": "Os metatarsale III sinistrum",
+          "english": "Left third metatarsal"
+        },
+        {
+          "id": "mt-4-right",
+          "title": "Правая IV плюсневая кость",
+          "latin": "Os metatarsale IV dextrum",
+          "english": "Right fourth metatarsal"
+        },
+        {
+          "id": "mt-4-left",
+          "title": "Левая IV плюсневая кость",
+          "latin": "Os metatarsale IV sinistrum",
+          "english": "Left fourth metatarsal"
+        },
+        {
+          "id": "mt-5-right",
+          "title": "Правая V плюсневая кость",
+          "latin": "Os metatarsale V dextrum",
+          "english": "Right fifth metatarsal"
+        },
+        {
+          "id": "mt-5-left",
+          "title": "Левая V плюсневая кость",
+          "latin": "Os metatarsale V sinistrum",
+          "english": "Left fifth metatarsal"
+        },
+        {
+          "id": "ph-hallux-proximal-right",
+          "title": "Правая проксимальная фаланга большого пальца стопы",
+          "latin": "Phalanx proximalis hallucis dextra",
+          "english": "Right proximal phalanx of the big toe"
+        },
+        {
+          "id": "ph-hallux-proximal-left",
+          "title": "Левая проксимальная фаланга большого пальца стопы",
+          "latin": "Phalanx proximalis hallucis sinistra",
+          "english": "Left proximal phalanx of the big toe"
+        },
+        {
+          "id": "ph-hallux-distal-right",
+          "title": "Правая дистальная фаланга большого пальца стопы",
+          "latin": "Phalanx distalis hallucis dextra",
+          "english": "Right distal phalanx of the big toe"
+        },
+        {
+          "id": "ph-hallux-distal-left",
+          "title": "Левая дистальная фаланга большого пальца стопы",
+          "latin": "Phalanx distalis hallucis sinistra",
+          "english": "Left distal phalanx of the big toe"
+        },
+        {
+          "id": "ph-toe2-proximal-right",
+          "title": "Правая проксимальная фаланга второго пальца стопы",
+          "latin": "Phalanx proximalis digiti secundi pedis dextra",
+          "english": "Right proximal phalanx of the second toe"
+        },
+        {
+          "id": "ph-toe2-proximal-left",
+          "title": "Левая проксимальная фаланга второго пальца стопы",
+          "latin": "Phalanx proximalis digiti secundi pedis sinistra",
+          "english": "Left proximal phalanx of the second toe"
+        },
+        {
+          "id": "ph-toe2-middle-right",
+          "title": "Правая средняя фаланга второго пальца стопы",
+          "latin": "Phalanx media digiti secundi pedis dextra",
+          "english": "Right middle phalanx of the second toe"
+        },
+        {
+          "id": "ph-toe2-middle-left",
+          "title": "Левая средняя фаланга второго пальца стопы",
+          "latin": "Phalanx media digiti secundi pedis sinistra",
+          "english": "Left middle phalanx of the second toe"
+        },
+        {
+          "id": "ph-toe2-distal-right",
+          "title": "Правая дистальная фаланга второго пальца стопы",
+          "latin": "Phalanx distalis digiti secundi pedis dextra",
+          "english": "Right distal phalanx of the second toe"
+        },
+        {
+          "id": "ph-toe2-distal-left",
+          "title": "Левая дистальная фаланга второго пальца стопы",
+          "latin": "Phalanx distalis digiti secundi pedis sinistra",
+          "english": "Left distal phalanx of the second toe"
+        },
+        {
+          "id": "ph-toe3-proximal-right",
+          "title": "Правая проксимальная фаланга третьего пальца стопы",
+          "latin": "Phalanx proximalis digiti tertii pedis dextra",
+          "english": "Right proximal phalanx of the third toe"
+        },
+        {
+          "id": "ph-toe3-proximal-left",
+          "title": "Левая проксимальная фаланга третьего пальца стопы",
+          "latin": "Phalanx proximalis digiti tertii pedis sinistra",
+          "english": "Left proximal phalanx of the third toe"
+        },
+        {
+          "id": "ph-toe3-middle-right",
+          "title": "Правая средняя фаланга третьего пальца стопы",
+          "latin": "Phalanx media digiti tertii pedis dextra",
+          "english": "Right middle phalanx of the third toe"
+        },
+        {
+          "id": "ph-toe3-middle-left",
+          "title": "Левая средняя фаланга третьего пальца стопы",
+          "latin": "Phalanx media digiti tertii pedis sinistra",
+          "english": "Left middle phalanx of the third toe"
+        },
+        {
+          "id": "ph-toe3-distal-right",
+          "title": "Правая дистальная фаланга третьего пальца стопы",
+          "latin": "Phalanx distalis digiti tertii pedis dextra",
+          "english": "Right distal phalanx of the third toe"
+        },
+        {
+          "id": "ph-toe3-distal-left",
+          "title": "Левая дистальная фаланга третьего пальца стопы",
+          "latin": "Phalanx distalis digiti tertii pedis sinistra",
+          "english": "Left distal phalanx of the third toe"
+        },
+        {
+          "id": "ph-toe4-proximal-right",
+          "title": "Правая проксимальная фаланга четвёртого пальца стопы",
+          "latin": "Phalanx proximalis digiti quarti pedis dextra",
+          "english": "Right proximal phalanx of the fourth toe"
+        },
+        {
+          "id": "ph-toe4-proximal-left",
+          "title": "Левая проксимальная фаланга четвёртого пальца стопы",
+          "latin": "Phalanx proximalis digiti quarti pedis sinistra",
+          "english": "Left proximal phalanx of the fourth toe"
+        },
+        {
+          "id": "ph-toe4-middle-right",
+          "title": "Правая средняя фаланга четвёртого пальца стопы",
+          "latin": "Phalanx media digiti quarti pedis dextra",
+          "english": "Right middle phalanx of the fourth toe"
+        },
+        {
+          "id": "ph-toe4-middle-left",
+          "title": "Левая средняя фаланга четвёртого пальца стопы",
+          "latin": "Phalanx media digiti quarti pedis sinistra",
+          "english": "Left middle phalanx of the fourth toe"
+        },
+        {
+          "id": "ph-toe4-distal-right",
+          "title": "Правая дистальная фаланга четвёртого пальца стопы",
+          "latin": "Phalanx distalis digiti quarti pedis dextra",
+          "english": "Right distal phalanx of the fourth toe"
+        },
+        {
+          "id": "ph-toe4-distal-left",
+          "title": "Левая дистальная фаланга четвёртого пальца стопы",
+          "latin": "Phalanx distalis digiti quarti pedis sinistra",
+          "english": "Left distal phalanx of the fourth toe"
+        },
+        {
+          "id": "ph-toe5-proximal-right",
+          "title": "Правая проксимальная фаланга мизинца стопы",
+          "latin": "Phalanx proximalis digiti minimi pedis dextra",
+          "english": "Right proximal phalanx of the little toe"
+        },
+        {
+          "id": "ph-toe5-proximal-left",
+          "title": "Левая проксимальная фаланга мизинца стопы",
+          "latin": "Phalanx proximalis digiti minimi pedis sinistra",
+          "english": "Left proximal phalanx of the little toe"
+        },
+        {
+          "id": "ph-toe5-middle-right",
+          "title": "Правая средняя фаланга мизинца стопы",
+          "latin": "Phalanx media digiti minimi pedis dextra",
+          "english": "Right middle phalanx of the little toe"
+        },
+        {
+          "id": "ph-toe5-middle-left",
+          "title": "Левая средняя фаланга мизинца стопы",
+          "latin": "Phalanx media digiti minimi pedis sinistra",
+          "english": "Left middle phalanx of the little toe"
+        },
+        {
+          "id": "ph-toe5-distal-right",
+          "title": "Правая дистальная фаланга мизинца стопы",
+          "latin": "Phalanx distalis digiti minimi pedis dextra",
+          "english": "Right distal phalanx of the little toe"
+        },
+        {
+          "id": "ph-toe5-distal-left",
+          "title": "Левая дистальная фаланга мизинца стопы",
+          "latin": "Phalanx distalis digiti minimi pedis sinistra",
+          "english": "Left distal phalanx of the little toe"
+        }
+      ],
+      "caption": "Учебная визуализация. 52 кости обеих стоп одного взрослого: у каждой своя сетка. Стопы поставлены рядом, не на ширине таза. Сесамовидных костей в файле нет. BodyParts3D, CC BY 4.0.",
+      "landmarks": [
+        {
+          "name": "Правая таранная кость",
+          "pos": [
+            -0.4521,
+            0.1199,
+            -0.4181
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая таранная кость",
+          "pos": [
+            0.4426,
+            0.1215,
+            -0.4181
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая пяточная кость",
+          "pos": [
+            -0.5229,
+            0.0141,
+            -0.476
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая пяточная кость",
+          "pos": [
+            0.5152,
+            0.0176,
+            -0.4691
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая ладьевидная кость стопы",
+          "pos": [
+            -0.5237,
+            0.135,
+            -0.1888
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая ладьевидная кость стопы",
+          "pos": [
+            0.5105,
+            0.1244,
+            -0.1979
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая кубовидная кость",
+          "pos": [
+            -0.688,
+            -0.1109,
+            -0.2269
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая кубовидная кость",
+          "pos": [
+            0.6084,
+            -0.0563,
+            -0.2504
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая медиальная клиновидная кость",
+          "pos": [
+            -0.5541,
+            0.0361,
+            -0.0513
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая медиальная клиновидная кость",
+          "pos": [
+            0.5582,
+            0.033,
+            -0.0481
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая промежуточная клиновидная кость",
+          "pos": [
+            -0.6481,
+            0.0734,
+            -0.0919
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая промежуточная клиновидная кость",
+          "pos": [
+            0.6369,
+            0.0624,
+            -0.1008
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая латеральная клиновидная кость",
+          "pos": [
+            -0.6818,
+            0.0059,
+            -0.1501
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая латеральная клиновидная кость",
+          "pos": [
+            0.6811,
+            0.0054,
+            -0.1503
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая I плюсневая кость",
+          "pos": [
+            -0.6071,
+            -0.1248,
+            0.2389
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая I плюсневая кость",
+          "pos": [
+            0.5928,
+            -0.1201,
+            0.2505
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая II плюсневая кость",
+          "pos": [
+            -0.7367,
+            -0.0338,
+            0.1243
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая II плюсневая кость",
+          "pos": [
+            0.7262,
+            -0.0335,
+            0.1213
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая III плюсневая кость",
+          "pos": [
+            -0.8116,
+            -0.0895,
+            0.1045
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая III плюсневая кость",
+          "pos": [
+            0.7972,
+            -0.0791,
+            0.0974
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая IV плюсневая кость",
+          "pos": [
+            -0.8551,
+            -0.1269,
+            0.0412
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая IV плюсневая кость",
+          "pos": [
+            0.8403,
+            -0.1195,
+            0.0169
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая V плюсневая кость",
+          "pos": [
+            -0.896,
+            -0.2023,
+            -0.06
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая V плюсневая кость",
+          "pos": [
+            0.8976,
+            -0.2005,
+            -0.0481
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга большого пальца стопы",
+          "pos": [
+            -0.7208,
+            -0.2592,
+            0.5688
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга большого пальца стопы",
+          "pos": [
+            0.7094,
+            -0.2584,
+            0.5718
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга большого пальца стопы",
+          "pos": [
+            -0.8027,
+            -0.2288,
+            0.7621
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга большого пальца стопы",
+          "pos": [
+            0.8166,
+            -0.2297,
+            0.7683
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга второго пальца стопы",
+          "pos": [
+            -0.8813,
+            -0.2296,
+            0.5507
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга второго пальца стопы",
+          "pos": [
+            0.8876,
+            -0.229,
+            0.552
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга второго пальца стопы",
+          "pos": [
+            -0.9644,
+            -0.2674,
+            0.7067
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга второго пальца стопы",
+          "pos": [
+            0.9395,
+            -0.2623,
+            0.6826
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга второго пальца стопы",
+          "pos": [
+            -1.007,
+            -0.2564,
+            0.7811
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга второго пальца стопы",
+          "pos": [
+            1.0072,
+            -0.2586,
+            0.7707
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга третьего пальца стопы",
+          "pos": [
+            -0.9827,
+            -0.2403,
+            0.4511
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга третьего пальца стопы",
+          "pos": [
+            0.961,
+            -0.2462,
+            0.4677
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга третьего пальца стопы",
+          "pos": [
+            -1.0602,
+            -0.2718,
+            0.6244
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга третьего пальца стопы",
+          "pos": [
+            1.0627,
+            -0.2702,
+            0.6067
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга третьего пальца стопы",
+          "pos": [
+            -1.1163,
+            -0.2696,
+            0.7034
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга третьего пальца стопы",
+          "pos": [
+            1.1055,
+            -0.2615,
+            0.7043
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга четвёртого пальца стопы",
+          "pos": [
+            -1.0441,
+            -0.248,
+            0.3564
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга четвёртого пальца стопы",
+          "pos": [
+            1.0613,
+            -0.247,
+            0.3684
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга четвёртого пальца стопы",
+          "pos": [
+            -1.133,
+            -0.2693,
+            0.5079
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга четвёртого пальца стопы",
+          "pos": [
+            1.131,
+            -0.2725,
+            0.4981
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга четвёртого пальца стопы",
+          "pos": [
+            -1.1726,
+            -0.2564,
+            0.5762
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга четвёртого пальца стопы",
+          "pos": [
+            1.1731,
+            -0.2529,
+            0.5697
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая проксимальная фаланга мизинца стопы",
+          "pos": [
+            -1.1108,
+            -0.2694,
+            0.2704
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая проксимальная фаланга мизинца стопы",
+          "pos": [
+            1.1239,
+            -0.2712,
+            0.2647
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая средняя фаланга мизинца стопы",
+          "pos": [
+            -1.1793,
+            -0.2849,
+            0.3683
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая средняя фаланга мизинца стопы",
+          "pos": [
+            1.1892,
+            -0.286,
+            0.3623
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Правая дистальная фаланга мизинца стопы",
+          "pos": [
+            -1.2175,
+            -0.2658,
+            0.4222
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        },
+        {
+          "name": "Левая дистальная фаланга мизинца стопы",
+          "pos": [
+            1.2336,
+            -0.2693,
+            0.4053
+          ],
+          "nudge": [
+            0,
+            0.4,
+            0.15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heart",
+      "system": "cardiovascular",
+      "file": "bodyparts3d_heart.glb",
+      "title": "Сердце",
+      "latin": "Cor",
+      "english": "Heart",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#e7cfc8",
+      "partColors": {
+        "atrium-right": "#d9a8ad",
+        "atrium-left": "#e8c4bc",
+        "ventricle-right": "#c4565e",
+        "ventricle-left": "#9d3a46",
+        "pulmonary-trunk": "#d9c7b4"
+      },
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "cycles": [
+        "cardiac",
+        "conduction"
+      ],
+      "caption": "Учебная визуализация. Четыре камеры и лёгочный ствол из BodyParts3D. Клапаны отдельными сетками не размечены. Общая стенка камер не продублирована. Сердечный цикл 0,8 с, 75 сокращений в минуту: масштаб показывает сокращение и не равен ударному объёму. Проведение идёт по камерам: предсердия, пауза, желудочки. Узлы и пучок Гиса в архиве не размечены.",
+      "meshes": [
+        "atrium-right",
+        "atrium-left",
+        "ventricle-right",
+        "ventricle-left",
+        "pulmonary-trunk"
+      ],
+      "parts": [
+        {
+          "id": "atrium-right",
+          "title": "Правое предсердие",
+          "latin": "Atrium dextrum",
+          "english": "Right atrium"
+        },
+        {
+          "id": "atrium-left",
+          "title": "Левое предсердие",
+          "latin": "Atrium sinistrum",
+          "english": "Left atrium"
+        },
+        {
+          "id": "ventricle-right",
+          "title": "Правый желудочек",
+          "latin": "Ventriculus dexter",
+          "english": "Right ventricle"
+        },
+        {
+          "id": "ventricle-left",
+          "title": "Левый желудочек",
+          "latin": "Ventriculus sinister",
+          "english": "Left ventricle"
+        },
+        {
+          "id": "pulmonary-trunk",
+          "title": "Лёгочный ствол",
+          "latin": "Truncus pulmonalis",
+          "english": "Pulmonary trunk"
+        }
+      ]
+    },
+    {
+      "id": "respiration",
+      "system": "respiratory",
+      "file": "bodyparts3d_respiration.glb",
+      "title": "Дыхание",
+      "latin": "Systema respiratorium",
+      "english": "Respiratory organs",
+      "crownDown": false,
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "face": [
+        0,
+        0.2,
+        1
+      ],
+      "color": "#e7d5d2",
+      "partColors": {
+        "lung-right": "#e4b7c0",
+        "lung-left": "#f0cdd2",
+        "trachea": "#e4d3bc",
+        "diaphragm": "#c48476"
+      },
+      "source": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "license": "CC BY 4.0",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "segmented": true,
+      "cycles": [
+        "breathing"
+      ],
+      "caption": "Учебная визуализация. Оба лёгких, трахея и диафрагма из BodyParts3D. Гортань и бронхи отдельными кнопками не размечены, доли собраны в одну сетку стороны. Дыхание 5 с, 12 циклов в минуту: вдох 2 с, выдох 3 с. Сдвиг диафрагмы схематический, не измеренная экскурсия.",
+      "meshes": [
+        "lung-right",
+        "lung-left",
+        "trachea",
+        "diaphragm"
+      ],
+      "parts": [
+        {
+          "id": "lung-right",
+          "title": "Правое лёгкое",
+          "latin": "Pulmo dexter",
+          "english": "Right lung"
+        },
+        {
+          "id": "lung-left",
+          "title": "Левое лёгкое",
+          "latin": "Pulmo sinister",
+          "english": "Left lung"
+        },
+        {
+          "id": "trachea",
+          "title": "Трахея",
+          "latin": "Trachea",
+          "english": "Trachea"
+        },
+        {
+          "id": "diaphragm",
+          "title": "Диафрагма",
+          "latin": "Diaphragma",
+          "english": "Diaphragm"
+        }
+      ]
+    }
+  ],
   "layers": {
     "enamel": "",
     "dentin": "",
@@ -29,23 +4483,155 @@
       "mirrorFdi": "46",
       "crownDown": false,
       "axes": {
-        "facial": [1, 0, 0],
-        "mesial": [0, 0, 1],
-        "occlusal": [0, 1, 0],
+        "facial": [
+          1,
+          0,
+          0
+        ],
+        "mesial": [
+          0,
+          0,
+          1
+        ],
+        "occlusal": [
+          0,
+          1,
+          0
+        ],
         "facialName": "Вестибулярная",
         "oralName": "Язычная"
       },
       "landmarks": [
-        { "name": "Медиальный щечный бугорок", "pos": [0.153, 1.182, 0.382], "nudge": [1.2, 0.72, 0.2] },
-        { "name": "Дистальный щечный бугорок", "pos": [0.332, 1.25, -0.005], "nudge": [1.45, 0, 0] },
-        { "name": "Дистальный бугорок", "pos": [0.346, 1.204, -0.378], "nudge": [1.15, -0.6, -0.1] },
-        { "name": "Медиальный язычный бугорок", "pos": [-0.59, 1.195, 0.052], "nudge": [-1.15, 0.65, 0.05] },
-        { "name": "Дистальный язычный бугорок", "pos": [-0.32, 1.171, -0.437], "nudge": [-1.35, -0.02, -0.05] },
-        { "name": "Медиальная ямка", "pos": [-0.22, 0.912, 0.225], "nudge": [0.32, 1.14, 0.08] },
-        { "name": "Дистальная ямка", "pos": [-0.11, 0.942, -0.141], "nudge": [-1.2, -0.5, -0.05] },
-        { "name": "Шейка зуба", "pos": [0.739, 0.4, -0.011], "nudge": [0.85, -0.4, 0.12] },
-        { "name": "Эмалево-цементная граница", "pos": [-0.663, 0.4, 0.083], "nudge": [-0.85, -0.5, 0.1] },
-        { "name": "Корень", "pos": [0.204, -1.25, 0.004], "nudge": [0.2, -0.48, 0.12] }
+        {
+          "name": "Медиальный щечный бугорок",
+          "pos": [
+            0.153,
+            1.182,
+            0.382
+          ],
+          "nudge": [
+            1.2,
+            0.72,
+            0.2
+          ]
+        },
+        {
+          "name": "Дистальный щечный бугорок",
+          "pos": [
+            0.332,
+            1.25,
+            -0.005
+          ],
+          "nudge": [
+            1.45,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "Дистальный бугорок",
+          "pos": [
+            0.346,
+            1.204,
+            -0.378
+          ],
+          "nudge": [
+            1.15,
+            -0.6,
+            -0.1
+          ]
+        },
+        {
+          "name": "Медиальный язычный бугорок",
+          "pos": [
+            -0.59,
+            1.195,
+            0.052
+          ],
+          "nudge": [
+            -1.15,
+            0.65,
+            0.05
+          ]
+        },
+        {
+          "name": "Дистальный язычный бугорок",
+          "pos": [
+            -0.32,
+            1.171,
+            -0.437
+          ],
+          "nudge": [
+            -1.35,
+            -0.02,
+            -0.05
+          ]
+        },
+        {
+          "name": "Медиальная ямка",
+          "pos": [
+            -0.22,
+            0.912,
+            0.225
+          ],
+          "nudge": [
+            0.32,
+            1.14,
+            0.08
+          ]
+        },
+        {
+          "name": "Дистальная ямка",
+          "pos": [
+            -0.11,
+            0.942,
+            -0.141
+          ],
+          "nudge": [
+            -1.2,
+            -0.5,
+            -0.05
+          ]
+        },
+        {
+          "name": "Шейка зуба",
+          "pos": [
+            0.739,
+            0.4,
+            -0.011
+          ],
+          "nudge": [
+            0.85,
+            -0.4,
+            0.12
+          ]
+        },
+        {
+          "name": "Эмалево-цементная граница",
+          "pos": [
+            -0.663,
+            0.4,
+            0.083
+          ],
+          "nudge": [
+            -0.85,
+            -0.5,
+            0.1
+          ]
+        },
+        {
+          "name": "Корень",
+          "pos": [
+            0.204,
+            -1.25,
+            0.004
+          ],
+          "nudge": [
+            0.2,
+            -0.48,
+            0.12
+          ]
+        }
       ]
     },
     {
@@ -57,19 +4643,103 @@
       "crownDown": false,
       "caption": "Узел исходной сетки называется LL2: в FDI это нижний левый боковой резец, зуб 32.",
       "axes": {
-        "facial": [0, 0, 1],
-        "mesial": [-1, 0, 0],
-        "occlusal": [0, 1, 0],
+        "facial": [
+          0,
+          0,
+          1
+        ],
+        "mesial": [
+          -1,
+          0,
+          0
+        ],
+        "occlusal": [
+          0,
+          1,
+          0
+        ],
         "facialName": "Губная",
         "oralName": "Язычная"
       },
       "landmarks": [
-        { "name": "Режущий край", "pos": [0.073, 1.25, 0.32], "nudge": [0, 0.55, 0.05] },
-        { "name": "Медиальный угол", "pos": [-0.331, 1.069, 0.386], "nudge": [-0.95, 0.28, 0.08] },
-        { "name": "Дистальный угол", "pos": [0.332, 1.051, 0.227], "nudge": [0.95, 0.22, 0.05] },
-        { "name": "Язычный бугорок", "pos": [-0.097, 0.288, -0.359], "nudge": [-0.9, 0.05, -0.15] },
-        { "name": "Шейка зуба", "pos": [-0.007, 0.369, 0.499], "nudge": [0.9, -0.05, 0.15] },
-        { "name": "Корень", "pos": [-0.013, -1.25, -0.49], "nudge": [0.15, -0.42, 0.1] }
+        {
+          "name": "Режущий край",
+          "pos": [
+            0.073,
+            1.25,
+            0.32
+          ],
+          "nudge": [
+            0,
+            0.55,
+            0.05
+          ]
+        },
+        {
+          "name": "Медиальный угол",
+          "pos": [
+            -0.331,
+            1.069,
+            0.386
+          ],
+          "nudge": [
+            -0.95,
+            0.28,
+            0.08
+          ]
+        },
+        {
+          "name": "Дистальный угол",
+          "pos": [
+            0.332,
+            1.051,
+            0.227
+          ],
+          "nudge": [
+            0.95,
+            0.22,
+            0.05
+          ]
+        },
+        {
+          "name": "Язычный бугорок",
+          "pos": [
+            -0.097,
+            0.288,
+            -0.359
+          ],
+          "nudge": [
+            -0.9,
+            0.05,
+            -0.15
+          ]
+        },
+        {
+          "name": "Шейка зуба",
+          "pos": [
+            -0.007,
+            0.369,
+            0.499
+          ],
+          "nudge": [
+            0.9,
+            -0.05,
+            0.15
+          ]
+        },
+        {
+          "name": "Корень",
+          "pos": [
+            -0.013,
+            -1.25,
+            -0.49
+          ],
+          "nudge": [
+            0.15,
+            -0.42,
+            0.1
+          ]
+        }
       ]
     },
     {
@@ -81,19 +4751,103 @@
       "mirrorFdi": "13",
       "crownDown": true,
       "axes": {
-        "facial": [0, 0, 1],
-        "mesial": [1, 0, 0],
-        "occlusal": [0, 1, 0],
+        "facial": [
+          0,
+          0,
+          1
+        ],
+        "mesial": [
+          1,
+          0,
+          0
+        ],
+        "occlusal": [
+          0,
+          1,
+          0
+        ],
         "facialName": "Губная",
         "oralName": "Нёбная"
       },
       "landmarks": [
-        { "name": "Режущий бугорок", "pos": [0.045, 1.25, -0.117], "nudge": [0, 0.55, 0] },
-        { "name": "Медиальная фасетка", "pos": [0.244, 1.073, 0.012], "nudge": [1, 0.18, 0.05] },
-        { "name": "Дистальная фасетка", "pos": [-0.187, 0.986, -0.111], "nudge": [-1, 0.16, 0] },
-        { "name": "Язычный бугорок", "pos": [0.036, 0.485, -0.435], "nudge": [-0.85, -0.05, -0.25] },
-        { "name": "Шейка зуба", "pos": [-0.057, 0.257, 0.412], "nudge": [0.95, -0.05, 0.12] },
-        { "name": "Корень", "pos": [0.005, -1.25, 0.334], "nudge": [0.15, -0.42, 0.08] }
+        {
+          "name": "Режущий бугорок",
+          "pos": [
+            0.045,
+            1.25,
+            -0.117
+          ],
+          "nudge": [
+            0,
+            0.55,
+            0
+          ]
+        },
+        {
+          "name": "Медиальная фасетка",
+          "pos": [
+            0.244,
+            1.073,
+            0.012
+          ],
+          "nudge": [
+            1,
+            0.18,
+            0.05
+          ]
+        },
+        {
+          "name": "Дистальная фасетка",
+          "pos": [
+            -0.187,
+            0.986,
+            -0.111
+          ],
+          "nudge": [
+            -1,
+            0.16,
+            0
+          ]
+        },
+        {
+          "name": "Язычный бугорок",
+          "pos": [
+            0.036,
+            0.485,
+            -0.435
+          ],
+          "nudge": [
+            -0.85,
+            -0.05,
+            -0.25
+          ]
+        },
+        {
+          "name": "Шейка зуба",
+          "pos": [
+            -0.057,
+            0.257,
+            0.412
+          ],
+          "nudge": [
+            0.95,
+            -0.05,
+            0.12
+          ]
+        },
+        {
+          "name": "Корень",
+          "pos": [
+            0.005,
+            -1.25,
+            0.334
+          ],
+          "nudge": [
+            0.15,
+            -0.42,
+            0.08
+          ]
+        }
       ]
     },
     {
@@ -105,19 +4859,103 @@
       "mirrorFdi": "14",
       "crownDown": true,
       "axes": {
-        "facial": [1, 0, 0],
-        "mesial": [0, 0, -1],
-        "occlusal": [0, 1, 0],
+        "facial": [
+          1,
+          0,
+          0
+        ],
+        "mesial": [
+          0,
+          0,
+          -1
+        ],
+        "occlusal": [
+          0,
+          1,
+          0
+        ],
         "facialName": "Вестибулярная",
         "oralName": "Нёбная"
       },
       "landmarks": [
-        { "name": "Щечный бугорок", "pos": [0.32, 1.25, -0.047], "nudge": [1.05, 0.35, 0] },
-        { "name": "Язычный бугорок", "pos": [-0.375, 1.108, 0.014], "nudge": [-1.05, 0.32, 0] },
-        { "name": "Медиальная ямка", "pos": [-0.037, 0.92, -0.094], "nudge": [-0.35, 1.05, -0.15] },
-        { "name": "Дистальная ямка", "pos": [0.068, 0.95, 0.257], "nudge": [1.15, 0.02, 0.15] },
-        { "name": "Шейка зуба", "pos": [0.557, 0.467, -0.024], "nudge": [0.75, -0.15, 0.15] },
-        { "name": "Корень", "pos": [0.177, -1.25, 0.092], "nudge": [0.2, -0.42, 0.1] }
+        {
+          "name": "Щечный бугорок",
+          "pos": [
+            0.32,
+            1.25,
+            -0.047
+          ],
+          "nudge": [
+            1.05,
+            0.35,
+            0
+          ]
+        },
+        {
+          "name": "Язычный бугорок",
+          "pos": [
+            -0.375,
+            1.108,
+            0.014
+          ],
+          "nudge": [
+            -1.05,
+            0.32,
+            0
+          ]
+        },
+        {
+          "name": "Медиальная ямка",
+          "pos": [
+            -0.037,
+            0.92,
+            -0.094
+          ],
+          "nudge": [
+            -0.35,
+            1.05,
+            -0.15
+          ]
+        },
+        {
+          "name": "Дистальная ямка",
+          "pos": [
+            0.068,
+            0.95,
+            0.257
+          ],
+          "nudge": [
+            1.15,
+            0.02,
+            0.15
+          ]
+        },
+        {
+          "name": "Шейка зуба",
+          "pos": [
+            0.557,
+            0.467,
+            -0.024
+          ],
+          "nudge": [
+            0.75,
+            -0.15,
+            0.15
+          ]
+        },
+        {
+          "name": "Корень",
+          "pos": [
+            0.177,
+            -1.25,
+            0.092
+          ],
+          "nudge": [
+            0.2,
+            -0.42,
+            0.1
+          ]
+        }
       ]
     },
     {
@@ -281,7 +5119,9 @@
       "mirrorFdi": "54",
       "dentition": "primary",
       "crownDown": true,
-      "caption": "Молочный зуб 64. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+      "caption": "Молочный зуб 64. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше.",
+      "heavy": true,
+      "bytes": 25048344
     },
     {
       "id": "p65",
@@ -292,7 +5132,9 @@
       "mirrorFdi": "55",
       "dentition": "primary",
       "crownDown": true,
-      "caption": "Молочный зуб 65. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+      "caption": "Молочный зуб 65. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше.",
+      "heavy": true,
+      "bytes": 25122872
     },
     {
       "id": "p71",
@@ -336,7 +5178,9 @@
       "mirrorFdi": "84",
       "dentition": "primary",
       "crownDown": false,
-      "caption": "Молочный зуб 74. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+      "caption": "Молочный зуб 74. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше.",
+      "heavy": true,
+      "bytes": 19050796
     },
     {
       "id": "p75",
@@ -347,7 +5191,9 @@
       "mirrorFdi": "85",
       "dentition": "primary",
       "crownDown": false,
-      "caption": "Молочный зуб 75. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше."
+      "caption": "Молочный зуб 75. University of Dundee, School of Dentistry, CC BY 4.0. Файл тяжёлый, на телефоне открывается дольше.",
+      "heavy": true,
+      "bytes": 14854452
     }
   ]
 }

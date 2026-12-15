@@ -12,10 +12,14 @@ const TARGET_HOME = new THREE.Vector3(0, 0.15, 0);
 const LAYER_KEYS = ['enamel', 'dentin', 'cementum', 'pulp', 'canals', 'periodontium', 'bone'];
 
 export function createViewer(host, loadingEl) {
+    const phone = window.matchMedia('(pointer: coarse)').matches
+        || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+        || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    let tier = phone ? 'save' : 'studio';
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const renderer = new THREE.WebGLRenderer({ antialias: !phone, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, tier === 'save' ? 1 : 1.25));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -23,19 +27,27 @@ export function createViewer(host, loadingEl) {
     renderer.setClearColor(0x000000, 0);
     host.appendChild(renderer.domElement);
 
+    const frameEl = document.createElement('img');
+    frameEl.className = 'gl-frame';
+    frameEl.alt = 'Последний кадр модели';
+    frameEl.hidden = true;
+    host.appendChild(frameEl);
+
     const labelRenderer = new CSS2DRenderer();
     labelRenderer.domElement.className = 'label-layer';
     host.appendChild(labelRenderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xe7eef8, 0x2a2118, 0.95));
-    const key = new THREE.DirectionalLight(0xfff3e4, 2.15);
+    const key = new THREE.DirectionalLight(0xfff3e4, tier === 'save' ? 1.35 : 1.7);
     key.position.set(4.2, 7.4, 5.2);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x9ec8ff, 0.55);
+    const fill = new THREE.DirectionalLight(0x9ec8ff, 0.4);
     fill.position.set(-5.5, 1.4, 3.2);
+    fill.visible = tier !== 'save';
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xd7b48a, 0.45);
+    const rim = new THREE.DirectionalLight(0xd7b48a, 0.35);
     rim.position.set(0.5, 2.2, -6);
+    rim.visible = tier !== 'save';
     scene.add(rim);
     const shadow = new THREE.Mesh(
         new THREE.CircleGeometry(1.2, 40),
@@ -44,11 +56,17 @@ export function createViewer(host, loadingEl) {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -1.28;
     scene.add(shadow);
-    import('three/addons/environments/RoomEnvironment.js').then(({ RoomEnvironment }) => {
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        pmrem.dispose();
-    }).catch((error) => console.warn(error));
+    let envTexture = null;
+    if (tier === 'studio') {
+        import('three/addons/environments/RoomEnvironment.js').then(({ RoomEnvironment }) => {
+            if (!alive || tier !== 'studio') return;
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+            scene.environment = envTexture;
+            pmrem.dispose();
+        }).catch((error) => console.warn(error));
+    }
+    paintTier();
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -88,6 +106,11 @@ export function createViewer(host, loadingEl) {
     let clipState = null;
     let lookMode = 'studio';
     let shellOpacity = 1;
+    let cycleSpec = null;
+    let activeCycleId = '';
+    let cycleStarted = 0;
+    let cyclePhaseId = '';
+    let phaseListener = null;
     let exposure = 1.1;
     let splitState = null;
     let lesionState = null;
@@ -205,6 +228,18 @@ export function createViewer(host, loadingEl) {
     function orientCrownUp(model, entry) {
         model.rotation.set(0, 0, 0);
         if (entry.crownDown) model.rotation.x = Math.PI;
+        if (Array.isArray(entry.turn)) {
+            const x = THREE.MathUtils.degToRad(entry.turn[0] || 0);
+            const y = THREE.MathUtils.degToRad(entry.turn[1] || 0);
+            const z = THREE.MathUtils.degToRad(entry.turn[2] || 0);
+            if (entry.turnOrder === 'x-then-world-z') {
+                const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), x);
+                const qz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), z);
+                model.quaternion.copy(qz.multiply(qx));
+            } else {
+                model.quaternion.setFromEuler(new THREE.Euler(x, y, z, entry.turnOrder || 'XYZ'));
+            }
+        }
         model.updateMatrixWorld(true);
     }
 
@@ -322,6 +357,16 @@ export function createViewer(host, loadingEl) {
 
     function layerMeshes(model) {
         const found = {};
+        if (currentEntry?.segmented) {
+            model.traverse((child) => {
+                if (!child.isMesh || child.userData.isCap) return;
+                const name = child.name || child.parent?.name;
+                if (!name) return;
+                found[name] = found[name] || [];
+                found[name].push(child);
+            });
+            return found;
+        }
         model.traverse((child) => {
             if (!child.isMesh || child.userData.isCap) return;
             const name = `${child.name} ${child.parent?.name || ''}`.toLowerCase();
@@ -333,6 +378,14 @@ export function createViewer(host, loadingEl) {
             });
         });
         return found;
+    }
+
+    function partCenter(mesh) {
+        if (!mesh.userData.partCenter) {
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            mesh.userData.partCenter = mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
+        }
+        return mesh.userData.partCenter;
     }
 
     function ensureCap(mesh) {
@@ -383,6 +436,7 @@ export function createViewer(host, loadingEl) {
     }
 
     function setOpacity(mesh, opacity) {
+        mesh.userData.layerOpacity = opacity;
         const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         materials.forEach((material) => {
             material.transparent = opacity < 0.99;
@@ -424,8 +478,14 @@ export function createViewer(host, loadingEl) {
         model.traverse((child) => {
             if (!child.isMesh || child.userData.isCap) return;
             const source = Array.isArray(child.material) ? child.material[0] : child.material;
+            const partName = child.name || child.parent?.name || '';
+            const tint = currentEntry?.partColors?.[partName];
             const material = new THREE.MeshPhysicalMaterial({
-                color: source?.color ? source.color.clone() : new THREE.Color('#f4e7d4'),
+                color: tint
+                    ? new THREE.Color(tint)
+                    : currentEntry?.color
+                        ? new THREE.Color(currentEntry.color)
+                        : (source?.color ? source.color.clone() : new THREE.Color('#f4e7d4')),
                 map: source?.map || null,
                 normalMap: source?.normalMap || null,
                 roughness: 0.32,
@@ -453,12 +513,15 @@ export function createViewer(host, loadingEl) {
     function load(entry) {
         const token = ++loadToken;
         selectedName = '';
+        cycleSpec = null;
+        activeCycleId = '';
+        cyclePhaseId = '';
         removeModel();
         clearLabels();
         currentEntry = null;
         setLoading('Загрузка модели…', true);
         return new Promise((resolve, reject) => {
-            loader.load(`./models/${entry.file}`, (gltf) => {
+            loader.load(`./models/${entry.file}?v=20261215v`, (gltf) => {
                 if (token !== loadToken) {
                     disposeObject(gltf.scene);
                     resolve(null);
@@ -470,12 +533,21 @@ export function createViewer(host, loadingEl) {
                 orientCrownUp(currentModel, entry);
                 fitModel(currentModel);
                 try { beautify(currentModel); } catch (error) { console.warn(error); }
+                applyTierMaterials();
                 createLabels(entry, currentModel);
                 applyClip();
                 frameHome();
                 setLoading('', false);
+                requestAnimationFrame(() => {
+                    if (token !== loadToken) return;
+                    rememberFrame();
+                });
                 resolve(layerMeshes(currentModel));
-            }, undefined, (error) => {
+            }, (event) => {
+                if (!event.lengthComputable || !event.total) return;
+                const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+                setLoading(`Загрузка модели ${percent}%`, true);
+            }, (error) => {
                 if (token !== loadToken) {
                     resolve(null);
                     return;
@@ -500,7 +572,10 @@ export function createViewer(host, loadingEl) {
         pointer.down = false;
         const dx = event.clientX - pointer.x;
         const dy = event.clientY - pointer.y;
-        if (dx * dx + dy * dy > 18) return;
+        if (dx * dx + dy * dy > 18) {
+            rememberFrame();
+            return;
+        }
         const now = performance.now();
         if (now - pointer.lastTap < 280) {
             pointer.lastTap = 0;
@@ -700,11 +775,12 @@ export function createViewer(host, loadingEl) {
         if (lookMode === 'xray' || splitState?.right === 'xray') forceMaterials(lookMode === 'xray' ? 'xray' : 'studio');
     }
 
-    function fadeMaterial(material) {
+    function fadeMaterial(material, layerOpacity = 1) {
         if (!material || material.uniforms) return;
+        const layer = Number.isFinite(layerOpacity) ? layerOpacity : 1;
         const faded = shellOpacity < 0.98;
-        const shown = faded ? shellOpacity * shellOpacity : 1;
-        material.transparent = faded;
+        const shown = (faded ? shellOpacity * shellOpacity : 1) * layer;
+        material.transparent = shown < 0.99;
         material.opacity = shown;
         material.depthWrite = shown > 0.45;
         if (material.clearcoat !== undefined) material.clearcoat = faded ? 0.02 : 0.55;
@@ -713,13 +789,14 @@ export function createViewer(host, loadingEl) {
 
     function applyShellOpacity() {
         eachToothMesh((child) => {
+            const layer = child.userData.layerOpacity ?? 1;
             const source = child.userData.studioMat || child.material;
             const list = Array.isArray(source) ? source : [source];
-            list.forEach(fadeMaterial);
+            list.forEach((material) => fadeMaterial(material, layer));
             const cap = child.userData.cap;
             if (!cap) return;
             const caps = Array.isArray(cap.material) ? cap.material : [cap.material];
-            caps.forEach(fadeMaterial);
+            caps.forEach((material) => fadeMaterial(material, layer));
         });
     }
 
@@ -740,9 +817,104 @@ export function createViewer(host, loadingEl) {
         else splitState = { ratio: Math.min(0.92, Math.max(0.08, spec.ratio)), right: spec.right || 'xray' };
     }
 
+    function restoreMotion() {
+        if (!currentModel) return;
+        Object.values(layerMeshes(currentModel)).flat().forEach((mesh) => {
+            mesh.scale.setScalar(1);
+            if (mesh.userData.basePos) mesh.position.copy(mesh.userData.basePos);
+            mesh.userData.motionScale = 1;
+            mesh.userData.motionShift = [0, 0, 0];
+            const material = mesh.userData.studioMat;
+            if (material?.emissive) {
+                material.emissive.set('#000000');
+                material.emissiveIntensity = 0;
+            }
+            if (mesh.userData.cycleDimmed) {
+                mesh.userData.layerOpacity = 1;
+                mesh.userData.cycleDimmed = false;
+            }
+        });
+    }
+
+    function applyMotion() {
+        if (!currentModel || !cycleSpec) return;
+        const elapsed = ((performance.now() - cycleStarted) % cycleSpec.period) / cycleSpec.period;
+        const phase = cycleSpec.phases.find((item) => elapsed >= item.start && elapsed < item.end) || cycleSpec.phases[cycleSpec.phases.length - 1];
+        if (phase.id !== cyclePhaseId) {
+            cyclePhaseId = phase.id;
+            phaseListener?.(phase);
+        }
+        const ease = cycleSpec.ease ?? 0.2;
+        const fitted = currentModel.scale.x || 1;
+        Object.entries(layerMeshes(currentModel)).forEach(([name, meshes]) => {
+            const targetScale = phase.scale?.[name] ?? 1;
+            const targetShift = phase.shift?.[name] || [0, 0, 0];
+            const brightList = Array.isArray(phase.bright) ? phase.bright : null;
+            const bright = Boolean(brightList?.includes(name));
+            meshes.forEach((mesh) => {
+                if (!mesh.userData.basePos) mesh.userData.basePos = mesh.position.clone();
+                const currentScale = mesh.userData.motionScale ?? 1;
+                const nextScale = currentScale + (targetScale - currentScale) * ease;
+                mesh.userData.motionScale = nextScale;
+                const previous = mesh.userData.motionShift || [0, 0, 0];
+                const nextShift = previous.map((value, index) => value + ((targetShift[index] || 0) - value) * ease);
+                mesh.userData.motionShift = nextShift;
+                const center = partCenter(mesh);
+                mesh.scale.setScalar(nextScale);
+                mesh.position.copy(mesh.userData.basePos).addScaledVector(center, 1 - nextScale);
+                mesh.position.x += nextShift[0] / fitted;
+                mesh.position.y += -nextShift[2] / fitted;
+                mesh.position.z += nextShift[1] / fitted; // y сцены — верх после поворота Rx(-90)
+                const material = mesh.userData.studioMat || mesh.material;
+                if (material?.emissive) {
+                    material.emissive.set(bright ? '#ffd8bf' : '#000000');
+                    material.emissiveIntensity = bright ? 0.62 : 0;
+                }
+                if (brightList) {
+                    mesh.userData.layerOpacity = bright ? 1 : (brightList.length ? 0.5 : 1);
+                    mesh.userData.cycleDimmed = true;
+                }
+            });
+        });
+    }
+
+    function setCycle(spec) {
+        const nextId = spec?.id || '';
+        if (nextId === activeCycleId) return;
+        restoreMotion();
+        activeCycleId = nextId;
+        cycleSpec = spec?.phases?.length ? spec : null;
+        cycleStarted = performance.now();
+        cyclePhaseId = '';
+    }
+
     function setExplode(amount) {
+        if (cycleSpec) return false;
         const found = currentModel ? layerMeshes(currentModel) : {};
         const keys = Object.keys(found);
+        if (currentEntry?.segmented && keys.length) {
+            const origin = new THREE.Vector3();
+            let count = 0;
+            keys.forEach((key) => found[key].forEach((mesh) => {
+                origin.add(partCenter(mesh));
+                count += 1;
+            }));
+            if (count) origin.multiplyScalar(1 / count);
+            let reach = 0.001;
+            keys.forEach((key) => found[key].forEach((mesh) => {
+                reach = Math.max(reach, partCenter(mesh).distanceTo(origin));
+            }));
+            keys.forEach((key) => {
+                found[key].forEach((mesh) => {
+                    if (!mesh.userData.basePos) mesh.userData.basePos = mesh.position.clone();
+                    const dir = partCenter(mesh).clone().sub(origin);
+                    if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
+                    else dir.normalize();
+                    mesh.position.copy(mesh.userData.basePos).addScaledVector(dir, Number(amount) * reach * 0.9);
+                });
+            });
+            return true;
+        }
         keys.forEach((key, index) => {
             found[key].forEach((mesh) => {
                 if (!mesh.userData.basePos) mesh.userData.basePos = mesh.position.clone();
@@ -858,10 +1030,67 @@ export function createViewer(host, loadingEl) {
         return renderer.domElement.toDataURL('image/jpeg', 0.82);
     }
 
+    function paintTier() {
+        const note = document.getElementById('qualityNote');
+        if (!note) return;
+        note.hidden = tier !== 'save';
+    }
+
+    function applyTierMaterials() {
+        eachToothMesh((child) => {
+            const material = child.userData.studioMat || child.material;
+            if (!material || material.uniforms) return;
+            material.clearcoat = tier === 'save' ? 0 : 0.28;
+            material.sheen = tier === 'save' ? 0 : 0.08;
+            material.envMapIntensity = tier === 'save' ? 0.35 : 0.8;
+            material.needsUpdate = true;
+        });
+    }
+
+    function dropTier() {
+        if (tier === 'save') return;
+        tier = 'save';
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
+        key.intensity = 1.35;
+        fill.visible = false;
+        rim.visible = false;
+        if (scene.environment) {
+            scene.environment.dispose();
+            scene.environment = null;
+            envTexture = null;
+        }
+        applyTierMaterials();
+        paintTier();
+    }
+
+    let frameStamp = performance.now();
+    let frameSamples = [];
+    let awakeUntil = 0;
+    let drawn = 0;
+    controls.addEventListener('start', () => { awakeUntil = performance.now() + 1600; });
+    controls.addEventListener('change', () => { awakeUntil = performance.now() + 500; });
+
     function animate() {
         if (!alive) return;
         requestAnimationFrame(animate);
         if (paused) return;
+        const now = performance.now();
+        const step = now - frameStamp;
+        frameStamp = now;
+        if (step > 0 && step < 250) {
+            frameSamples.push(1000 / step);
+            if (frameSamples.length > 40) frameSamples.shift();
+            if (tier === 'studio' && frameSamples.length === 40) {
+                const average = frameSamples.reduce((sum, value) => sum + value, 0) / frameSamples.length;
+                if (average < 30) {
+                    frameSamples = [];
+                    dropTier();
+                }
+            }
+        }
+        const quiet = tier === 'save' && !cycleSpec && !tween && !controls.autoRotate && now > awakeUntil;
+        drawn += 1;
+        if (quiet && drawn % 2) return;
         if (tween) {
             const t = Math.min(1, (performance.now() - tween.start) / tween.duration);
             const eased = 1 - (1 - t) ** 3;
@@ -870,6 +1099,7 @@ export function createViewer(host, loadingEl) {
             if (t >= 1) tween = null;
         }
         controls.update();
+        applyMotion();
         renderFrame();
     }
     animate();
@@ -879,18 +1109,33 @@ export function createViewer(host, loadingEl) {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(resize, 40);
     };
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleResize).observe(host);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleResize) : null;
+    observer?.observe(host);
     resize();
-    document.addEventListener('visibilitychange', () => { paused = document.hidden; });
+    const onHide = () => { paused = document.hidden; };
+    document.addEventListener('visibilitychange', onHide);
+    let lastFrame = '';
+    let lostHandler = null;
+    function rememberFrame() {
+        if (!alive || paused) return;
+        try {
+            renderFrame();
+            const url = renderer.domElement.toDataURL('image/jpeg', 0.72);
+            if (url && url.length > 1000) lastFrame = url;
+        } catch (error) {
+            console.warn(error);
+        }
+    }
     renderer.domElement.addEventListener('webglcontextlost', (event) => {
         event.preventDefault();
         paused = true;
-        setLoading('Графика остановилась. Вернитесь на экран.', true);
-    });
-    renderer.domElement.addEventListener('webglcontextrestored', () => {
-        paused = document.hidden;
         setLoading('', false);
-        resize();
+        const shown = Boolean(lastFrame);
+        if (shown) {
+            frameEl.src = lastFrame;
+            frameEl.hidden = false;
+        }
+        lostHandler?.({ frame: shown });
     });
 
     return {
@@ -923,23 +1168,43 @@ export function createViewer(host, loadingEl) {
         setSplit,
         setLesion,
         setExplode,
+        setCycle,
+        onPhase(fn) {
+            phaseListener = fn;
+            if (!cycleSpec || !cyclePhaseId) return;
+            const phase = cycleSpec.phases.find((item) => item.id === cyclePhaseId);
+            if (phase) fn(phase);
+        },
         setLayerOpacity,
         paintSlice,
         pickSlice,
         capture,
         entry() { return currentEntry; },
+        onContextLost(fn) { lostHandler = fn; },
         destroy() {
             alive = false;
-            clearLesion();
-            clearLabels();
-            removeModel();
-            sliceTarget.dispose();
-            dotGeometry.dispose();
-            dotMaterial.dispose();
-            leaderMaterial.dispose();
-            controls.dispose();
-            renderer.dispose();
-            draco.dispose();
+            loadToken += 1;
+            frameEl.remove();
+            observer?.disconnect();
+            document.removeEventListener('visibilitychange', onHide);
+            try {
+                clearLesion();
+                clearLabels();
+                removeModel();
+                envTexture?.dispose();
+                scene.environment = null;
+                sliceTarget.dispose();
+                dotGeometry.dispose();
+                dotMaterial.dispose();
+                leaderMaterial.dispose();
+                controls.dispose();
+                renderer.dispose();
+                draco.dispose();
+            } catch (error) {
+                console.warn(error);
+            }
+            renderer.domElement.remove();
+            labelRenderer.domElement.remove();
         }
     };
 }
