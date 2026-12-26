@@ -1,9 +1,9 @@
-import { initTelegram } from './telegram.js';
+import { initTelegram } from './telegram.js?v=20261227b';
 import {
     MODULES, TISSUES, PATHOLOGY, PREP_STEPS, MARGIN_TYPES, OCCLUSION, RADIOLOGY, PRIMARY_ROWS,
     describeLandmark, fdiInfo, permanentRows, primaryRows, curriculumAnswer, searchCards
 } from './content.js?v=20261214e';
-import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './progress.js';
+import { loadProgress, saveProgress, markModule, markTooth, markStructure, recordExam, weakTopics } from './progress.js?v=20261227b';
 import { buildPool, createSession, currentQuestion, answerQuestion, nextQuestion, gradeExam, readingSession, readingPool, dossierQuestion, marginQuestion } from './exam.js?v=20261216h';
 import { icon } from './js/icons.js';
 import { ring, timerRing } from './js/ui.js';
@@ -136,6 +136,9 @@ let plateApi = null;
 let heavyPending = '';
 let glLost = false;
 let progress = null;
+let progressIdentity = null;
+let bootState = 'idle';
+let platesState = 'loading';
 let viewer = null;
 let viewToken = 0;
 let examPool = [];
@@ -158,7 +161,7 @@ function tooth() {
 }
 
 function persist() {
-    if (progress) saveProgress(telegram.tg, telegram.userId, progress);
+    if (progress) saveProgress(telegram.tg, progressIdentity, progress);
 }
 
 function foot() {
@@ -672,18 +675,27 @@ function structNormal() {
     return [0, 1, 0];
 }
 
+async function fetchBounded(url, options = {}, timeout = 6500, json = false) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer;
+    try {
+        return await Promise.race([
+            fetch(url, { ...options, ...(ctrl ? { signal: ctrl.signal } : {}) }).then(response => { if (!json) return response; if (!response.ok) throw new Error("catalog " + response.status); return response.json(); }),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => { ctrl?.abort(); reject(new Error('timeout')); }, timeout);
+            })
+        ]);
+    } finally { clearTimeout(timer); }
+}
 async function confirmFiles(list) {
-    const missing = [];
-    for (const item of list || []) {
-        if (!item?.file) continue;
+    const results = await Promise.all((list || []).filter(item => item?.file).map(async item => {
         try {
-            const response = await fetch(`./models/${item.file}`, { method: 'HEAD' });
-            if (!response.ok) missing.push(item.file);
-        } catch (error) {
-            missing.push(item.file);
-        }
-    }
-    return missing;
+            const response = await fetchBounded(`./models/${item.file}`, { method: 'HEAD' }, 2500);
+            // Network timeout, proxy 403 or unsupported HEAD cannot prove absence.
+            return [404, 410].includes(response.status) ? item.file : null;
+        } catch (error) { return null; }
+    }));
+    return results.filter(Boolean);
 }
 
 function modelFor(code) {
@@ -1404,6 +1416,8 @@ function renderPathology() {
 }
 
 function renderRadio() {
+    if (platesState === 'loading') return '<p class="lead" role="status">Загружаем каталог снимков…</p>';
+    if (platesState === 'error') return '<p class="lead">Не удалось загрузить каталог снимков.</p><button type="button" class="btn primary" data-act="retry-plates">Повторить</button>';
     const types = [
         ['periapical', 'Периапикальный'],
         ['bitewing', 'Прикусной'],
@@ -1509,7 +1523,7 @@ function renderExam() {
           <div class="index">
             <button type="button" data-act="exam-start" data-id="teeth"><b>Экзамен по зубам</b><small>восемь вопросов</small></button>
             <button type="button" data-act="exam-start" data-id="skeletal"><b>Экзамен по скелету</b><small>кость и точка</small></button>
-            <button type="button" data-act="exam-start" data-id="reading"><b>Чтение снимка</b><small>восемь вопросов</small></button>
+            ${platesState === 'ready' ? '<button type="button" data-act="exam-start" data-id="reading"><b>Чтение снимка</b><small>восемь вопросов</small></button>' : platesState === 'loading' ? '<button type="button" disabled><b>Чтение снимка</b><small>Загрузка каталога снимков…</small></button>' : '<button type="button" data-act="retry-plates"><b>Чтение снимка</b><small>Не удалось загрузить · повторить</small></button>'}
             <button type="button" data-act="exam-start" data-id="dossier"><b>Развилка досье</b><small>один вопрос</small></button>
             <button type="button" data-act="exam-start" data-id="margin"><b>Уступ фантома</b><small>один вопрос</small></button>
             ${progress.mistakes.length ? `<button type="button" data-act="exam-retry"><b>Повторить ошибки</b><small>${progress.mistakes.length}</small></button>` : ''}
@@ -1714,9 +1728,9 @@ function bindCycle(item) {
 
 async function present(token) {
     if (state.moduleId === 'radio') {
-        showFilm();
         const plate = currentPlate();
-        if (!plate) return;
+        if (!plate) { show3d(false); return; }
+        showFilm();
         const partner = state.plateCompare
             ? platesOf(plate.type).find((item) => item.id !== plate.id) || null
             : null;
@@ -2007,6 +2021,9 @@ document.body.addEventListener('click', (event) => {
     const target = event.target.closest('[data-act]');
     if (!target) return;
     const { act, id } = target.dataset;
+    if (act === 'retry-boot') { boot(); return; }
+    if (bootState !== 'ready') return;
+    if (act === 'retry-plates') { loadPlates(); return; }
     if (act === 'load-heavy') {
         if (heavyPending) heavyReady.add(heavyPending);
         heavyPending = '';
@@ -2717,6 +2734,7 @@ panel.addEventListener('submit', async (event) => {
 });
 
 function goHome() {
+    if (bootState !== 'ready') { if (bootState === 'error') boot(); return; }
     stopClock();
     stopAutoSlice();
     state.cycleId = '';
@@ -2726,6 +2744,7 @@ function goHome() {
 }
 
 function goBack() {
+    if (bootState !== 'ready') return;
     state.cycleId = '';
     if (state.moduleId === 'admin' && state.adminId) {
         state.adminId = '';
@@ -2755,32 +2774,65 @@ backBtn.addEventListener('click', goBack);
 document.getElementById('homeMark').addEventListener('click', goHome);
 telegram.bindBack?.(goBack);
 
-async function boot() {
-    panel.innerHTML = '<p class="lead">Загрузка атласа…</p>';
+function syncProgressIdentity() {
+    const identity = telegram.userId || null;
+    // Do not mix guest progress with an identified Telegram account.
+    if (progress && progressIdentity === identity) return;
+    progressIdentity = identity;
+    progress = loadProgress(telegram.tg, identity, () => {
+        if (progressIdentity !== identity || bootState !== 'ready') return;
+        if (state.moduleId === 'progress' || state.moduleId === 'dental' ||
+            (state.moduleId === 'exam' && !examSession)) refresh({ keepScroll: true });
+    });
+    if (bootState === 'ready' && ['progress','dental'].includes(state.moduleId)) refresh({ keepScroll: true });
+}
+telegram.onAvailable?.(syncProgressIdentity);
+async function loadPlates() {
+    platesState = 'loading';
+    if (state.moduleId === 'radio' || (state.moduleId === 'exam' && !examSession)) refresh({ keepScroll: true });
     try {
-        const response = await fetch('./models/manifest.json?v=20261216e');
-        if (!response.ok) throw new Error('manifest');
-        manifest = await response.json();
-        catalogFile = JSON.parse(JSON.stringify(manifest));
-        catalogFile.structures = Array.isArray(catalogFile.structures) ? catalogFile.structures : [];
-        catalogFile.teeth = Array.isArray(catalogFile.teeth) ? catalogFile.teeth : [];
-        catalogEdits = loadEdits();
-        missingModels = new Set(await confirmFiles(catalogFile.structures));
-        syncCatalog();
-        progress = await loadProgress(telegram.tg, telegram.userId);
-        try {
-            const platesResponse = await fetch('./media/plates.json?v=20261216h');
-            plates = platesResponse.ok ? await platesResponse.json() : [];
-        } catch (error) {
-            plates = [];
-        }
+        const result = await fetchBounded('./media/plates.json?v=20261216h', {}, 6500, true);
+        if (!Array.isArray(result)) throw new Error('plates');
+        plates = result;
         if (!state.plateId) state.plateId = plates[0]?.id || '';
         if (plates[0]) state.radioType = plates[0].type;
+        platesState = 'ready';
+    } catch (error) { platesState = 'error'; }
+    if (state.moduleId === 'radio' || (state.moduleId === 'exam' && !examSession)) refresh({ keepScroll: true });
+}
+async function boot() {
+    if (bootState === 'loading' || bootState === 'ready') return;
+    bootState = 'loading';
+    panel.innerHTML = '<p class="lead" role="status">Загрузка атласа…</p>';
+    const rail = document.querySelectorAll('.rail button');
+    rail.forEach(button => { button.disabled = true; });
+    try {
+        const result = await fetchBounded('./models/manifest.json?v=20261216e', {}, 8000, true);
+        if (!Array.isArray(result.teeth) || !result.teeth.length || !Array.isArray(result.structures)) {
+            throw new Error('manifest');
+        }
+        manifest = result;
+        catalogFile = JSON.parse(JSON.stringify(manifest));
+        catalogEdits = loadEdits();
+        syncCatalog();
+        syncProgressIdentity();
+        bootState = 'ready';
+        rail.forEach(button => { button.disabled = false; });
+        // Render before any remote progress, HEAD probes or radiology catalog.
         refresh();
+        requestAnimationFrame(() => {
+            confirmFiles(catalogFile.structures).then(missing => {
+                if (!missing.length) return;
+                missingModels = new Set(missing);
+                syncCatalog();
+                if (['home','systems','anatomy-desk','structures','favorites'].includes(state.moduleId)) refresh({ keepScroll: true });
+            });
+            loadPlates();
+        });
     } catch (error) {
         console.error(error);
-        panel.innerHTML = '<p class="lead">Не удалось прочитать models/manifest.json. Откройте атлас через локальный сервер, не как файл с диска.</p>';
+        bootState = 'error';
+        panel.innerHTML = '<p class="lead" role="alert">Не удалось загрузить каталог атласа. Проверьте соединение и повторите попытку.</p><button type="button" class="btn primary" data-act="retry-boot">Повторить</button>';
     }
 }
-
 boot();

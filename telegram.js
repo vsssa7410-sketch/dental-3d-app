@@ -1,51 +1,43 @@
+// External Telegram bridge may be delayed or throw on an old client.
+// The page can hydrate without it; late bridge readiness uses its own identity.
 export function initTelegram() {
-    const tg = window.Telegram?.WebApp;
     const root = document.documentElement;
-    const apply = () => {
-        const height = tg?.viewportStableHeight || tg?.viewportHeight || window.innerHeight;
-        if (height) root.style.setProperty('--app-h', `${height}px`);
-        const inset = tg?.safeAreaInset || tg?.contentSafeAreaInset;
-        if (inset) {
-            root.style.setProperty('--sat', `${inset.top || 0}px`);
-            root.style.setProperty('--sab', `${inset.bottom || 0}px`);
-            root.style.setProperty('--sal', `${inset.left || 0}px`);
-            root.style.setProperty('--sar', `${inset.right || 0}px`);
+    let tg = null, userId = null, backHandler = null, backVisible = false;
+    const subscribers = new Set();
+    function safely(fn) { try { return fn(); } catch (error) { return undefined; } }
+    function apply() {
+        const height = safely(() => tg?.viewportStableHeight || tg?.viewportHeight) || window.innerHeight;
+        if (height) root.style.setProperty('--app-h', String(height) + 'px');
+        const inset = safely(() => tg?.safeAreaInset || tg?.contentSafeAreaInset);
+        if (inset) for (const [attr,side] of [['sat','top'],['sab','bottom'],['sal','left'],['sar','right']]) {
+            root.style.setProperty('--' + attr, String(inset[side] || 0) + 'px');
         }
-    };
-    if (!tg) {
+    }
+    function attach() {
+        const next = window.Telegram?.WebApp;
+        if (!next || next === tg) return;
+        tg = next;
+        const id = safely(() => tg.initDataUnsafe?.user?.id);
+        userId = id ? String(id) : null;
+        safely(() => tg.ready?.()); safely(() => tg.expand?.());
+        safely(() => tg.setHeaderColor?.('#090c10')); safely(() => tg.setBackgroundColor?.('#090c10'));
+        safely(() => tg.disableVerticalSwipes?.());
         apply();
-        window.addEventListener('resize', apply);
-        return { tg: null, userId: null, bindBack() {} };
+        for (const name of ['viewportChanged','safeAreaChanged','contentSafeAreaChanged']) safely(() => tg.onEvent?.(name, apply));
+        if (backHandler) safely(() => tg.BackButton?.onClick?.(backHandler));
+        safely(() => backVisible ? tg.BackButton?.show?.() : tg.BackButton?.hide?.());
+        for (const fn of subscribers) safely(() => fn());
     }
-    tg.ready();
-    tg.expand();
-    try {
-        tg.setHeaderColor('#090c10');
-        tg.setBackgroundColor('#090c10');
-    } catch (error) {
-        console.warn(error);
-    }
-    try {
-        tg.disableVerticalSwipes?.();
-    } catch (error) {
-        console.warn(error);
-    }
-    apply();
-    tg.onEvent?.('viewportChanged', apply);
-    tg.onEvent?.('safeAreaChanged', apply);
-    tg.onEvent?.('contentSafeAreaChanged', apply);
-    const id = tg.initDataUnsafe?.user?.id;
+    window.addEventListener('resize', apply);
+    document.getElementById('telegramWebApp')?.addEventListener('load', attach);
+    attach(); apply();
     return {
-        tg,
-        userId: id ? String(id) : null,
-        bindBack(handler) {
-            if (!tg.BackButton) return;
-            tg.BackButton.onClick(handler);
-        },
+        get tg() { return tg; }, get userId() { return userId; },
+        onAvailable(fn) { subscribers.add(fn); },
+        bindBack(handler) { backHandler = handler; safely(() => tg?.BackButton?.onClick?.(handler)); },
         setBackVisible(visible) {
-            if (!tg.BackButton) return;
-            if (visible) tg.BackButton.show();
-            else tg.BackButton.hide();
+            backVisible = Boolean(visible);
+            safely(() => backVisible ? tg?.BackButton?.show?.() : tg?.BackButton?.hide?.());
         }
     };
 }

@@ -98,63 +98,110 @@ function fitCloud(data) {
     return payload.length < 4000 ? payload : null;
 }
 
+// Keep durable local progress available immediately. Never overwrite an unknown
+// cloud value when Telegram's bridge times out or returns an error.
+const cloudSessions = new Map();
+const CLOUD_TIMEOUT = 1800;
 function cloudReady(tg) {
-    return Boolean(tg?.CloudStorage && tg.isVersionAtLeast?.('6.9'));
+    try { return Boolean(tg?.CloudStorage && tg.isVersionAtLeast?.('6.9')); }
+    catch (error) { return false; }
 }
-
 function cloudGet(tg, key) {
     return new Promise((resolve) => {
-        if (!cloudReady(tg)) {
-            resolve(null);
-            return;
-        }
-        tg.CloudStorage.getItem(key, (error, value) => {
-            if (error || !value) resolve(null);
-            else resolve(value);
-        });
+        let settled = false;
+        const finish = (result) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(result);
+        };
+        const timer = setTimeout(() => finish({ ok: false }), CLOUD_TIMEOUT);
+        try {
+            tg.CloudStorage.getItem(key, (error, value) =>
+                finish(error ? { ok: false } : { ok: true, value: value || null }));
+        } catch (error) { finish({ ok: false }); }
     });
 }
-
 function cloudSet(tg, key, value) {
     return new Promise((resolve) => {
-        if (!cloudReady(tg)) {
-            resolve(false);
-            return;
-        }
-        tg.CloudStorage.setItem(key, value, (error) => resolve(!error));
+        let settled = false;
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(ok);
+        };
+        const timer = setTimeout(() => finish(false), CLOUD_TIMEOUT);
+        try { tg.CloudStorage.setItem(key, value, (error) => finish(!error)); }
+        catch (error) { finish(false); }
     });
 }
-
-export async function loadProgress(tg, userId) {
-    const key = keyFor(userId);
-    const cached = memory.get(key);
-    if (cached) return cached;
-    let data = readLocal(userId);
-    try {
-        const remote = await cloudGet(tg, key);
-        if (remote) data = mergeProgress(data, JSON.parse(remote));
-    } catch (error) {
-        console.warn(error);
-    }
+function writeLocal(key, data) {
     memory.set(key, data);
-    try {
-        localStorage.setItem(key, JSON.stringify(data));
-    } catch (error) {
-        console.warn(error);
+    try { localStorage.setItem(key, JSON.stringify(data)); }
+    catch (error) { console.warn(error); }
+}
+function mergePending(base, live, remote) {
+    const merged = mergeProgress(live, remote);
+    // Keep increments made while the remote read was pending, on top of
+    // the same preexisting max/union merge (not an overwrite or guest merge).
+    const add = (before, current, other) =>
+        Math.max(Number(before) || 0, Number(other) || 0) +
+        Math.max(0, (Number(current) || 0) - (Number(before) || 0));
+    for (const [id, item] of Object.entries(live.teeth || {})) {
+        merged.teeth[id].opens = add(base.teeth[id]?.opens, item.opens, remote.teeth?.[id]?.opens);
     }
+    for (const kind of ['structures', 'modules']) {
+        for (const [id, count] of Object.entries(live[kind] || {})) {
+            merged[kind][id] = add(base[kind][id], count, remote[kind]?.[id]);
+        }
+    }
+    merged.correct = add(base.correct, live.correct, remote.correct);
+    merged.answered = add(base.answered, live.answered, remote.answered);
+    return merged;
+}
+function enqueueCloud(session, data) {
+    if (session.status !== 'ready') return;
+    const payload = fitCloud(data);
+    if (!payload) return;
+    session.queue = session.queue.then(async () => {
+        if (session.status !== 'ready') return;
+        if (!await cloudSet(session.tg, session.key, payload)) session.status = 'offline';
+    }).catch(() => { session.status = 'offline'; });
+}
+export function loadProgress(tg, userId, onUpdate) {
+    const key = keyFor(userId);
+    const data = memory.get(key) || readLocal(userId);
+    writeLocal(key, data);
+    if (!userId || !cloudReady(tg) || cloudSessions.has(key)) return data;
+    const base = normalize(JSON.parse(JSON.stringify(data)));
+    const session = { tg, key, status: 'pending', dirty: false, queue: Promise.resolve() };
+    cloudSessions.set(key, session);
+    cloudGet(tg, key).then((result) => {
+        if (!result.ok) { session.status = 'offline'; return; }
+        try {
+            if (result.value) {
+                const raw = JSON.parse(result.value); if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid cloud progress"); const remote = normalize(raw);
+                Object.assign(data, mergePending(base, data, remote));
+                writeLocal(key, data);
+            }
+            session.status = 'ready';
+            if (session.dirty) enqueueCloud(session, data);
+        } catch (error) {
+            session.status = 'offline';
+            return;
+        }
+        try { onUpdate?.(data); } catch (error) { console.warn(error); }
+    });
     return data;
 }
-
-export async function saveProgress(tg, userId, data) {
+export function saveProgress(tg, userId, data) {
     const key = keyFor(userId);
-    memory.set(key, data);
-    try {
-        localStorage.setItem(key, JSON.stringify(data));
-    } catch (error) {
-        console.warn(error);
-    }
-    const payload = fitCloud(data);
-    if (payload) await cloudSet(tg, key, payload);
+    writeLocal(key, data);
+    const session = cloudSessions.get(key);
+    if (!session) return;
+    if (session.status === 'pending') session.dirty = true;
+    else enqueueCloud(session, data);
 }
 
 export function markModule(data, id) {
