@@ -15,6 +15,10 @@ import {
 import { askTutor, setGeminiKey, setTutorConsent, tutorNote, tutorStatus } from './js/tutor.js?v=20261216d';
 import { createPlate } from './js/plate.js?v=20261216j';
 import { atlasCarousel, bindAtlasMotion } from './js/atlas-motion.js?v=20261227a';
+import { bindInkHome } from './js/ink-figure.js?v=ink-1';
+import { inkHome, systemsDeck, systemArt, progressInk, bindSystemSwipe } from './js/ink-ui.js?v=ink-1';
+let inkHomeBinding=null, inkSystemIndex=Math.max(0,SYSTEMS.findIndex(item=>item.id==='skeletal')), inkCardIndex=0, inkReturn='', inkPart='';
+
 
 const panel = document.getElementById('panel');
 const viewerEl = document.getElementById('viewer');
@@ -336,7 +340,7 @@ function toggleFav(kind, id) {
 
 async function ensureViewer() {
     if (!viewer) {
-        const mod = await import('./js/viewer.js?v=20261227a');
+        const mod = await import('./js/viewer.js?v=ink-1');
         viewer = mod.createViewer(document.getElementById('canvasHost'), loadingEl);
         viewer.onContextLost?.(({ frame }) => {
             glLost = true;
@@ -712,14 +716,14 @@ function modelFor(code) {
 
 function header() {
     const mod = MODULES.find((item) => item.id === state.moduleId);
-    const system = state.moduleId === 'system' ? systemById(state.systemId) : null;
+    const system = ['system','ink-study'].includes(state.moduleId) ? systemById(state.systemId) : null;
     const structure = state.moduleId === 'structure' ? structureFor(state.systemId) : null;
     if (structure) {
         titleEl.textContent = structure.title;
         eyebrowEl.textContent = 'УЧЕБНАЯ ВИЗУАЛИЗАЦИЯ';
     } else if (system) {
         titleEl.textContent = system.title;
-        eyebrowEl.textContent = system.status === 'text-only' ? 'ТЕКСТ БЕЗ 3D-МОДЕЛИ' : 'МОДЕЛЬ НЕ ПОДКЛЮЧЕНА';
+        eyebrowEl.textContent = state.moduleId === 'ink-study' ? 'АТЛАС / УЧЕБНЫЙ РИСУНОК' : system.status === 'text-only' ? 'ТЕКСТ БЕЗ 3D-МОДЕЛИ' : 'МОДЕЛЬ НЕ ПОДКЛЮЧЕНА';
     } else if (state.moduleId === 'structures') {
         titleEl.textContent = systemById(state.systemId)?.title || 'Модели';
         eyebrowEl.textContent = 'ВЫБОР МОДЕЛИ';
@@ -729,11 +733,15 @@ function header() {
     } else if (state.moduleId === 'admin') {
         titleEl.textContent = state.adminId ? (adminLive(state.adminKind, state.adminId)?.title || 'Запись') : 'Правка каталога';
         eyebrowEl.textContent = 'ТОЛЬКО ЭТОТ БРАУЗЕР';
+    } else if (state.moduleId === 'ink-skull') {
+        titleEl.textContent = 'Череп'; eyebrowEl.textContent = 'АТЛАС / РИСУНОК';
+    } else if (state.moduleId === 'catalog') {
+        titleEl.textContent = 'Библиотека'; eyebrowEl.textContent = 'MEDSTUDY';
     } else if (state.moduleId === 'systems') {
         titleEl.textContent = 'Системы органов';
         eyebrowEl.textContent = 'КАТАЛОГ';
     } else if (state.moduleId === 'anatomy-desk') {
-        titleEl.textContent = 'Анатомия человека';
+        titleEl.textContent = '3D-модели';
         eyebrowEl.textContent = 'ПОДКЛЮЧЁННЫЕ МОДЕЛИ';
     } else if (state.moduleId === 'physiology') {
         titleEl.textContent = 'Физиология';
@@ -747,6 +755,8 @@ function header() {
     } else if (state.moduleId === 'favorites') {
         titleEl.textContent = 'Избранное';
         eyebrowEl.textContent = 'ЭТОТ БРАУЗЕР';
+    } else if (state.moduleId==='exam'&&!examSession) {
+        titleEl.textContent='Практика';eyebrowEl.textContent='MEDSTUDY / ПРОВЕРКА';
     } else if (mod) {
         titleEl.textContent = mod.title;
         eyebrowEl.textContent = 'DENTAL ATLAS';
@@ -1026,8 +1036,9 @@ function openFind(hit) {
     state.isolate = '';
     state.cycleId = '';
     if (hit.kind === 'system') {
-        showSystem(hit.systemId);
-        return;
+        state.systemId=hit.systemId;state.moduleId='ink-study';
+        inkSystemIndex=Math.max(0,SYSTEMS.findIndex(item=>item.id===hit.systemId));
+        state.query='';return;
     }
     if (hit.kind === 'plate') {
         state.moduleId = 'radio';
@@ -1090,7 +1101,7 @@ function systemLine(item) {
     return systemHasModel(item) ? '3D открывается' : 'модель не подключена';
 }
 
-function renderHome() {
+function renderCatalog() {
     const ready = SYSTEMS.filter((item) => systemHasModel(item)).length;
     const featured = ['skull-bones','heart','respiration','m31'].map(id => {
         const structure = (manifest.structures || []).find(item => item.id === id && !missingModels.has(item.file));
@@ -1115,18 +1126,37 @@ function renderHome() {
     </div>`;
 }
 
+function renderHome() { return inkHome(); }
 function renderSystems() {
-    return `<p class="lead">Открывается только система, у которой файл модели уже лежит в папке models.</p>
-      <div class="grid modules">${SYSTEMS.map((item) => `<button type="button" class="module" data-act="system" data-id="${item.id}"><span class="module-copy"><b>${esc(item.title)}</b><span>${esc(systemLine(item))}</span></span></button>`).join('')}</div>${foot()}`;
+    return `<form id="findForm" class="ask find" role="search"><input id="atlasSearch" type="search" maxlength="80" placeholder="Найти в атласе" value="${esc(state.query)}" autocomplete="off" enterkeyhint="search" aria-label="Поиск"></form>
+      <div id="searchHits" hidden></div><div id="homeCatalog">${systemsDeck(SYSTEMS,inkSystemIndex,systemHasModel)}
+      <details class="ink-more"><summary>Все разделы и материалы</summary><nav class="index" aria-label="Дополнительные разделы">${NAV_INDEX.map(([id,title,latin])=>`<button type="button" data-act="nav" data-id="${id}"><b>${title}</b><small>${latin}</small></button>`).join('')}</nav></details></div>${foot()}`;
 }
-
-function renderAnatomyDesk() {
-    const models = (manifest.structures || []).filter((entry) => !missingModels.has(entry.file));
-    return `<p class="lead">Модели, которые уже подключены. Цвет точки — учебная маркировка сетки, не окраска препарата.</p>
-      <div class="grid">${models.map((entry) => `<button type="button" class="structure" data-act="open-structure" data-id="${esc(entry.id)}"><b><i class="swatch" style="background:${esc(entry.color || '#f3eadf')}"></i>${esc(entry.title)}</b><small>${esc(systemById(entry.system)?.title || '')}</small></button>`).join('')}</div>
-      <div class="wrap"><button type="button" data-act="system" data-id="dental">Сканы зубов</button></div>${foot()}`;
+function renderInkStudy(){
+    const system=systemById(state.systemId);
+    if(!system)return renderSystems();
+    const available=systemHasModel(system);
+    return `<section class="ink-study"><p class="ink-latin">${esc(system.latin)}</p>${systemArt(system.id)}
+      <article class="card"><h3>О системе</h3><p>${esc(system.text)}</p><p class="note">${esc(system.missing)}</p></article>
+      ${available?`<button class="ink-primary" type="button" data-act="system" data-id="${esc(system.id)}">Открыть в 3D <span>↗</span></button>`:`<p class="note">3D-модель ещё не подключена.</p>`}
+      ${system.id==='skeletal'?'<button type="button" class="ink-primary" data-act="ink-skull">Рисунок черепа <span>→</span></button>':''}
+      ${system.openModule?`<button type="button" data-act="module" data-id="${esc(system.openModule)}">${esc(system.openLabel)}</button>`:''}</section>${foot()}`;
 }
-
+function renderInkSkull(){
+  const marks=[['frontal-bone','Лобная кость','Os frontale',274.77,184.93,24,90],['zygomatic-left','Скуловая','Os zygomaticum',371.17,307.56,375,235],['mandible','Нижняя челюсть','Mandibula',270.97,404.73,24,445]];
+  const selected=marks.find(m=>m[0]===inkPart);
+  return `<figure class="ink-skull-diagram"><div class="ink-skull-figure"><img src="./media/ink/skull-ink.png" alt="Череп, рисунок на основе подлинной модели"><img class="ink-mesh-ghost" aria-hidden="true" alt="" src="./media/ink/skull-ink-1.png"><svg viewBox="0 0 480 520" aria-hidden="true">${marks.map(([id,label,latin,x,y,lx,ly])=>`<path d="M${x} ${y} Q${(x+lx)/2} ${(y+ly)/2} ${lx+46} ${ly+14}" fill="none" stroke="${id===inkPart?'#fff':'#ada89d'}" stroke-width="${id===inkPart?2:1.2}"/><circle cx="${x}" cy="${y}" r="${id===inkPart?5:3}" fill="#f3eddf"/>`).join('')}</svg>
+  ${marks.map(([id,label,latin,x,y,lx,ly])=>`<button type="button" class="ink-label ${id===inkPart?'selected':''}" data-act="ink-skull-select" data-id="${id}" style="left:${lx/480*100}%;top:${ly/520*100}%;${id==='zygomatic-left'?'transform:translateX(-35%);':''}" aria-pressed="${id===inkPart}">${label}</button>`).join('')}</div><figcaption>Череп · BodyParts3D, CC BY 4.0</figcaption></figure>
+  <article class="card"><h3>${selected?selected[1]:'Выбери структуру'}</h3><p>${selected?selected[2]:'Коснись подписи на рисунке. В 3D можно выделять отдельные кости.'}</p></article><button type="button" class="ink-primary" data-act="open-structure" data-id="skull-bones">Открыть в 3D <span>↗</span></button>${foot()}`;
+}
+function renderAnatomyDesk(){
+ const models=(manifest.structures||[]).filter(entry=>!missingModels.has(entry.file));
+ const featured=['skull-bones','heart','respiration','m31'].map(id=>{
+ const model=models.find(x=>x.id===id), tooth=(manifest.teeth||[]).find(x=>x.id===id);
+ return model?{...model,action:'open-structure',subtitle:systemById(model.system)?.title||'Анатомия'}:tooth?{...tooth,action:'tooth',subtitle:'FDI '+tooth.fdi}:null}).filter(Boolean);
+ return `${atlasCarousel(featured)}<h2>Все модели</h2><p class="lead">${models.length} модели тела, ${manifest.teeth.length} сканов зубов. Только реальные файлы.</p><div class="grid">${models.map(entry=>`<button type="button" class="structure" data-act="open-structure" data-id="${esc(entry.id)}"><b>${esc(entry.title)}</b><small>${esc(systemById(entry.system)?.title||'')}</small></button>`).join('')}</div>
+ <details class="ink-more"><summary>Все ${manifest.teeth.length} сканов зубов</summary><div class="grid">${manifest.teeth.map(entry=>`<button class="structure" data-act="tooth" data-id="${esc(entry.id)}" type="button"><b>${esc(entry.title)}</b><small>FDI ${esc(entry.fdi)}</small></button>`).join('')}</div></details><div class="wrap"><button type="button" data-act="system" data-id="dental">Стоматологические уроки</button></div>${foot()}`;
+}
 function renderPhysiology() {
     return `<p class="lead">Три записанные схемы на уже открытых сетках. Масштаб и подсветка не являются записью пациента.</p>
       <div class="grid">
@@ -1216,7 +1246,7 @@ function renderStructure() {
     const partNote = item.cycles
         ? 'Кнопка оставляет одну сетку. Ползунок раздвигает сетки и останавливает цикл. Масштаб и подсветка — учебная схема на записанном расписании, не измеренный объём и не запись пациента.'
         : 'Кнопка оставляет одну кость и ставит на её сетке точку. Это место на сетке, не отдельный бугорок. Ползунок раздвигает сетки от центра и собирает их обратно. Показаны только кости, которые есть в файле.';
-    return `<article class="card">
+    return `${parts.length?`<div class="ink-parts" role="group" aria-label="Выбрать часть модели"><button type="button" class="structure ${!state.isolate?'on':''}" data-act="part" data-id=""><b>Все</b></button>${parts.map(part=>`<button type="button" class="structure ${state.isolate===part.id?'on':''}" data-act="part" data-id="${esc(part.id)}"><b>${esc(part.title)}</b><small>${esc(part.latin)}</small></button>`).join('')}</div>`:''}<article class="card">
       <h3>${esc(item.latin)}. ${esc(item.english)}.</h3>
       <p>${esc(item.caption)}</p>
       <p class="note">${esc(item.source)}. Лицензия ${esc(item.license)}.</p>
@@ -1233,7 +1263,7 @@ function renderStructure() {
         <button type="button" class="atlas-step" data-explode="0.8">03 · Детали</button>
       </div>
       <p class="atlas-model-note">Подлинные отдельные сетки из файла · не гистологические слои</p>
-      <div class="grid">${parts.map((part) => `<button type="button" class="structure ${state.isolate === part.id ? 'on' : ''}" data-act="part" data-id="${esc(part.id)}"><b>${esc(part.title)}</b><small>${esc(part.latin)}</small></button>`).join('')}</div>
+
       <p class="note">${partNote}</p>` : '<p class="note">Отдельные части на этой сетке не подписаны и не выбираются. Срез режет всю модель.</p>'}
       ${explainBox()}${foot()}`;
 }
@@ -1517,9 +1547,15 @@ function renderPrep() {
       ${foot()}`;
 }
 
-function renderExam() {
-    if (!examSession) {
-        return `<p class="lead">На вопрос 45 секунд. Моляры 64, 65, 74 и 75 в экзамен по зубам не входят.</p>
+function practiceCard(){
+  const bank=examPool.filter(q=>['roots','clinical'].includes(q.type));
+  const size=bank.length+1, index=inkCardIndex%size, q=index?bank[index-1]:null;
+  const question=q?.prompt||'Какая кость выделена?', answer=q?q.options.find(o=>o.id===q.answer)?.text||'': 'Нижняя челюсть', explanation=q?.explain||'Непарная кость лицевого отдела черепа. Движется в височно-нижнечелюстных суставах.';
+  return `<section class="ink-practice"><h2>Карточки</h2><p class="ink-small">${index+1} / ${size}</p><button class="ink-flip" type="button" data-ink-card aria-label="Перевернуть карточку" aria-pressed="false"><span class="ink-flip-inner"><span class="ink-flip-front" aria-hidden="false"><small>ВОПРОС</small>${q?'':'<img src="./media/ink/practice-mandible-ink.png" alt="Выделенная кость черепа">'}<b>${esc(question)}</b><small>Коснись карточки</small></span><span class="ink-flip-back" aria-hidden="true"><small>ОТВЕТ</small><b>${esc(answer)}</b><span>${esc(explanation)}</span></span></span></button><button type="button" class="ink-primary" data-act="ink-card-next">Следующая <span>→</span></button><p class="ink-small">Самопроверка · результат экзамена не меняется</p></section>`;
+}
+function renderExam(){
+    if(!examSession){
+        return `${practiceCard()}<h2>Экзамены</h2><p class="lead">На вопрос 45 секунд. Моляры 64, 65, 74 и 75 в экзамен по зубам не входят.</p>
           <div class="index">
             <button type="button" data-act="exam-start" data-id="teeth"><b>Экзамен по зубам</b><small>восемь вопросов</small></button>
             <button type="button" data-act="exam-start" data-id="skeletal"><b>Экзамен по скелету</b><small>кость и точка</small></button>
@@ -1566,10 +1602,12 @@ function renderProgress() {
     const teeth = Object.keys(progress.teeth).length;
     const structures = Object.keys(progress.structures).length;
     const modules = Object.keys(progress.modules).length;
+    const openedModules=MODULES.filter(m=>Number(progress.modules[m.id]||0)>0).length;
+    const modulesPercent=Math.round(openedModules/Math.max(1,MODULES.length)*100);
     const percent = progress.answered ? Math.round((progress.correct / progress.answered) * 100) : 0;
     const weak = weakTopics(progress);
     return `<section class="hero">
-        ${ring(percent, `Точность ${percent} процентов`)}
+        ${progressInk(modulesPercent,'открытых учебных модулей',openedModules+' / '+MODULES.length)}
         <div class="stats">
           <div class="stat"><b>${teeth}</b><span class="muted">зубов</span></div>
           <div class="stat"><b>${structures}</b><span class="muted">структур</span></div>
@@ -1689,14 +1727,23 @@ function renderPanel(keepScroll) {
     const scroll = panel.scrollTop;
     header();
     const views = {
-        home: renderHome, dental: renderDental, system: renderSystem, structures: renderStructures, structure: renderStructure, anatomy: renderAnatomy, layers: renderLayers, section: renderSection,
+        home: renderHome, catalog: renderCatalog, 'ink-study':renderInkStudy, 'ink-skull':renderInkSkull, dental: renderDental, system: renderSystem, structures: renderStructures, structure: renderStructure, anatomy: renderAnatomy, layers: renderLayers, section: renderSection,
         formula: renderFormula, occlusion: renderOcclusion, primary: renderPrimary,
         pathology: renderPathology, radio: renderRadio, prep: renderPrep, exam: renderExam, progress: renderProgress, admin: renderAdmin,
         systems: renderSystems, 'anatomy-desk': renderAnatomyDesk, physiology: renderPhysiology, clinical: renderClinical, tutor: renderTutorPage, favorites: renderFavorites
     };
-    panel.innerHTML = (views[state.moduleId] || renderHome)();
-    if (state.moduleId === 'home') paintSearch();
+    const retainHome=state.moduleId==='home'&&inkHomeBinding&&panel.querySelector('#inkFigure')&&keepScroll;
+    if(!retainHome){
+      inkHomeBinding?.destroy();inkHomeBinding=null;
+      panel.innerHTML = (views[state.moduleId] || renderHome)();
+      if(state.moduleId==='home')inkHomeBinding=bindInkHome(panel,telegram);
+    }
+    if (['systems','catalog'].includes(state.moduleId)) paintSearch();
+    bindSystemSwipe(panel,delta=>{inkSystemIndex=(inkSystemIndex+delta+SYSTEMS.length)%SYSTEMS.length;refresh({keepScroll:true})});
+    panel.querySelector('[data-ink-card]')?.addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));b.querySelector('.ink-flip-front')?.setAttribute('aria-hidden',String(on));b.querySelector('.ink-flip-back')?.setAttribute('aria-hidden',String(!on))});
     bindAtlasMotion(panel);
+    const strip=panel.querySelector('.ink-parts'),active=strip?.querySelector('.on');
+    if(strip&&active)strip.scrollLeft=Math.max(0,active.offsetLeft-strip.offsetLeft-(strip.clientWidth-active.clientWidth)/2);
     renderTools();
     syncViewerChrome();
     show3d(wants3d());
@@ -2057,9 +2104,17 @@ document.body.addEventListener('click', (event) => {
         refresh();
         return;
     }
+    if(act==='ink-card-next'){inkCardIndex++;refresh({keepScroll:true});return;}
+    if(act==='ink-system-prev'||act==='ink-system-next'){
+      inkSystemIndex=(inkSystemIndex+(act==='ink-system-next'?1:-1)+SYSTEMS.length)%SYSTEMS.length;refresh({keepScroll:true});return;
+    }
+    if(act==='ink-study'){state.systemId=id;state.moduleId='ink-study';refresh();return;}
+    if(act==='ink-skull'){inkPart='';state.moduleId='ink-skull';refresh();return;}
+    if(act==='ink-skull-select'){inkPart=id;refresh({keepScroll:true});return;}
     if (act === 'system') {
         state.explain = false;
         state.answer = '';
+        if(state.moduleId==='ink-study')inkReturn='ink-study';
         state.systemId = id;
         state.isolate = '';
         state.cycleId = '';
@@ -2068,6 +2123,7 @@ document.body.addEventListener('click', (event) => {
         return;
     }
     if (act === 'nav') {
+        inkReturn='';
         stopClock();
         stopAutoSlice();
         state.cycleId = '';
@@ -2076,7 +2132,8 @@ document.body.addEventListener('click', (event) => {
         if (id !== 'exam') examSession = null;
         if (id === 'home') state.moduleId = 'home';
         else if (id === 'anatomy') state.moduleId = 'anatomy-desk';
-        else if (id === 'systems') state.moduleId = 'systems';
+        else if (id === 'systems') { state.moduleId = 'systems'; state.query=''; }
+        else if(id==='catalog') state.moduleId='catalog';
         else if (id === 'histology') {
             state.systemId = 'histology';
             state.moduleId = 'system';
@@ -2199,7 +2256,7 @@ document.body.addEventListener('click', (event) => {
         state.isolate = '';
         state.explain = false;
         if (state.moduleId === 'primary') state.showPrimaryModel = true;
-        if (state.moduleId === 'favorites' || state.moduleId === 'home') state.moduleId = 'anatomy';
+        if (['favorites','home','anatomy-desk','catalog'].includes(state.moduleId)) state.moduleId = 'anatomy';
         refresh();
         return;
     }
@@ -2263,13 +2320,16 @@ document.body.addEventListener('click', (event) => {
         return;
     }
     if (act === 'open-structure') {
+        const fromInkSkull=state.moduleId==='ink-skull';
+        if(fromInkSkull)inkReturn='ink-skull';
+        const selectedInk=fromInkSkull?inkPart:'';
         const chosen = (manifest.structures || []).find((entry) => entry.id === id);
         if (chosen) state.systemId = chosen.system;
         state.structureId = id;
         state.moduleId = 'structure';
         state.structureClip = 'off';
         state.explode = 0;
-        state.isolate = '';
+        state.isolate = (chosen?.parts||[]).some(part=>part.id===selectedInk)?selectedInk:'';
         state.cycleId = '';
         refresh();
         return;
@@ -2734,6 +2794,7 @@ panel.addEventListener('submit', async (event) => {
 });
 
 function goHome() {
+    inkReturn='';
     if (bootState !== 'ready') { if (bootState === 'error') boot(); return; }
     stopClock();
     stopAutoSlice();
@@ -2745,6 +2806,11 @@ function goHome() {
 
 function goBack() {
     if (bootState !== 'ready') return;
+    if(state.moduleId==='home'&&inkHomeBinding?.menuOpen()){inkHomeBinding.closeMenu();return;}
+    if(state.moduleId==='ink-skull'){state.moduleId='ink-study';refresh();return;}
+    if(state.moduleId==='ink-study'){state.moduleId='systems';refresh();return;}
+    if(inkReturn==='ink-skull'&&state.moduleId==='structure'){state.moduleId='ink-skull';inkReturn='';refresh();return;}
+    if(inkReturn==='ink-study'&&(['structures','dental'].includes(state.moduleId)||(state.moduleId==='structure'&&structuresFor(state.systemId).length<=1))){state.moduleId='ink-study';inkReturn='';refresh();return;}
     state.cycleId = '';
     if (state.moduleId === 'admin' && state.adminId) {
         state.adminId = '';

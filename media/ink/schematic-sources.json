@@ -1,0 +1,47 @@
+{
+  "muscular": {
+    "title": "Скелетная мышца",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/10-2-skeletal-muscle",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "nervous": {
+    "title": "Мультиполярный нейрон",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/12-2-nervous-tissue",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "reproductive": {
+    "title": "Матка и придатки",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/27-2-anatomy-and-physiology-of-the-ovarian-reproductive-system",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "lymphatic": {
+    "title": "Лимфатический узел",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/21-1-anatomy-of-the-lymphatic-and-immune-systems",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "senses": {
+    "title": "Глаз · условный разрез",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/14-1-sensory-perception",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "histology": {
+    "title": "Однослойный эпителий",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/4-2-epithelial-tissue",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "neuro": {
+    "title": "Головной мозг · вид сбоку",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/13-2-the-central-nervous-system",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "dental": {
+    "title": "Зуб · условный разрез",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/23-3-the-mouth-pharynx-and-esophagus",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  },
+  "integumentary": {
+    "title": "Кожа · слои",
+    "source": "https://openstax.org/books/anatomy-and-physiology-2e/pages/5-1-layers-of-the-skin",
+    "description": "Оригинальная условная учебная схема MedStudy; не в масштабе, не готовая анатомическая пластина."
+  }
+}

@@ -82,7 +82,7 @@ export function createViewer(host, loadingEl) {
     camera.position.copy(CAMERA_HOME);
 
     const draco = new DRACOLoader();
-    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+    draco.setDecoderPath(new URL('../vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href);
     const loader = new GLTFLoader();
     loader.setDRACOLoader(draco);
 
