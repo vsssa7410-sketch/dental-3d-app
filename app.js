@@ -14,6 +14,7 @@ import {
 } from './js/admin.js?v=20261216f';
 import { askTutor, setGeminiKey, setTutorConsent, tutorNote, tutorStatus } from './js/tutor.js?v=20261216d';
 import { createPlate } from './js/plate.js?v=20261216j';
+import { atlasCarousel, bindAtlasMotion } from './js/atlas-motion.js?v=20261227a';
 
 const panel = document.getElementById('panel');
 const viewerEl = document.getElementById('viewer');
@@ -243,6 +244,7 @@ function show3d(on) {
         closeHeavyGate();
         closeGlNote();
     }
+    viewer?.setVisible?.(on);
     if (on) requestAnimationFrame(() => viewer?.resize());
 }
 
@@ -251,6 +253,7 @@ function showFilm() {
     toolsEl.hidden = true;
     plateHost.hidden = false;
     document.getElementById('canvasHost').hidden = true;
+    viewer?.setVisible?.(false);
     document.querySelector('.app')?.classList.add('live');
     closeHeavyGate();
     closeGlNote();
@@ -330,7 +333,7 @@ function toggleFav(kind, id) {
 
 async function ensureViewer() {
     if (!viewer) {
-        const mod = await import('./js/viewer.js?v=20261216g');
+        const mod = await import('./js/viewer.js?v=20261227a');
         viewer = mod.createViewer(document.getElementById('canvasHost'), loadingEl);
         viewer.onContextLost?.(({ frame }) => {
             glLost = true;
@@ -543,7 +546,7 @@ function syncViewerChrome() {
     } else if (state.moduleId === 'layers') {
         const tissue = TISSUES.find((item) => item.id === state.tissueId) || TISSUES[0];
         tag.hidden = false;
-        tag.textContent = tissue.title;
+        tag.textContent = layerMap[tissue.id]?.length ? tissue.title : "Схема: " + tissue.title;
     } else {
         tag.hidden = true;
         tag.textContent = '';
@@ -741,6 +744,7 @@ function header() {
     }
     const home = state.moduleId === 'home';
     document.querySelector('.app')?.classList.toggle('home', home);
+    document.querySelector('.app').dataset.view = state.moduleId;
     backBtn.hidden = home;
     telegram.setBackVisible?.(!home);
     const current = navCurrent();
@@ -777,10 +781,10 @@ function renderTools() {
     const mark = favTarget();
     const starred = mark ? isFav(mark.kind, mark.id) : false;
     toolsEl.innerHTML = `
-      <button type="button" data-act="spin" class="${state.spin ? 'on' : ''}">Автоповорот</button>
-      <button type="button" data-act="labels" class="${state.labelsOn ? 'on' : ''}">Подписи</button>
-      <button type="button" data-act="reset-cam">Сброс камеры</button>
-      ${mark ? `<button type="button" data-act="fav" class="${starred ? 'on' : ''}">${starred ? 'В избранном' : 'В избранное'}</button>` : ''}`;
+      <button type="button" data-act="spin" aria-pressed="${state.spin}" class="${state.spin ? 'on' : ''}"><span class="tool-icon" aria-hidden="true">↻</span>Автоповорот</button>
+      <button type="button" data-act="labels" aria-pressed="${state.labelsOn}" class="${state.labelsOn ? 'on' : ''}"><span class="tool-icon" aria-hidden="true">⌖</span>Подписи</button>
+      <button type="button" data-act="reset-cam"><span class="tool-icon" aria-hidden="true">⊙</span>Сброс</button>
+      ${mark ? `<button type="button" data-act="fav" aria-pressed="${starred}" class="${starred ? 'on' : ''}"><span class="tool-icon" aria-hidden="true">${starred ? '★' : '☆'}</span>${starred ? 'Сохранено' : 'Избранное'}</button>` : ''}`;
 }
 
 function favTarget() {
@@ -1076,11 +1080,19 @@ function systemLine(item) {
 
 function renderHome() {
     const ready = SYSTEMS.filter((item) => systemHasModel(item)).length;
+    const featured = ['skull-bones','heart','respiration','m31'].map(id => {
+        const structure = (manifest.structures || []).find(item => item.id === id && !missingModels.has(item.file));
+        const dental = (manifest.teeth || []).find(item => item.id === id);
+        return structure ? { ...structure, action:'open-structure', subtitle:systemById(structure.system)?.title || 'Анатомия' }
+            : dental ? { ...dental, action:'tooth', subtitle:'Стоматология · FDI ' + dental.fdi } : null;
+    }).filter(Boolean);
     return `<form id="findForm" class="ask find" role="search">
       <input id="atlasSearch" type="search" maxlength="80" placeholder="Зуб, кадр, стадия, уступ" value="${esc(state.query)}" autocomplete="off" enterkeyhint="search" aria-label="Поиск">
     </form>
     <div id="searchHits" hidden></div>
     <div id="homeCatalog">
+      ${atlasCarousel(featured)}
+      <div class="atlas-section-line"><span>Библиотека</span><small>${ready} системы с моделями</small></div>
       <div class="home-top">
         <div>
           <p class="home-line">В 3D уже открываются зубы, скелет, сердце и дыхание.</p>
@@ -1202,7 +1214,13 @@ function renderStructure() {
     ${state.structureClip === 'off' ? '' : `<label>Положение плоскости <span id="clipReadout">${state.clipValue.toFixed(2)}</span>
       <input id="clipRange" class="slider" type="range" min="-1.2" max="1.2" step="0.01" value="${state.clipValue}"></label>`}
     ${parts.length ? `<label>Разборка <span id="explodeReadout">${Number(state.explode).toFixed(2)}</span>
-      <input id="explodeRange" class="slider" type="range" min="0" max="1" step="0.01" value="${state.explode}"></label>
+      <input id="explodeRange" class="slider" type="range" min="0" max="1" step="0.01" value="${state.explode}" aria-label="Раздвинуть отдельные сетки модели"></label>
+      <div class="atlas-reveal" role="group" aria-label="Этапы разборки">
+        <button type="button" class="atlas-step" data-explode="0">01 · Вместе</button>
+        <button type="button" class="atlas-step" data-explode="0.4">02 · Разборка</button>
+        <button type="button" class="atlas-step" data-explode="0.8">03 · Детали</button>
+      </div>
+      <p class="atlas-model-note">Подлинные отдельные сетки из файла · не гистологические слои</p>
       <div class="grid">${parts.map((part) => `<button type="button" class="structure ${state.isolate === part.id ? 'on' : ''}" data-act="part" data-id="${esc(part.id)}"><b>${esc(part.title)}</b><small>${esc(part.latin)}</small></button>`).join('')}</div>
       <p class="note">${partNote}</p>` : '<p class="note">Отдельные части на этой сетке не подписаны и не выбираются. Срез режет всю модель.</p>'}
       ${explainBox()}${foot()}`;
@@ -1234,6 +1252,7 @@ function renderLayers() {
           <b>${esc(item.title)}</b><small>${layerMap[item.id]?.length ? 'Сетка есть' : LAYER_SCENE[item.id].tone}</small>
         </button>`).join('');
     return `${toothChips()}
+      <div class="atlas-model-note">${anyMesh ? 'В файле подтверждены отдельные именованные сетки.' : 'СХЕМА + СКАН · Внутренние ткани не сегментированы. Цветные карточки ниже — учебные описания, не 3D-слои.'}</div>
       <p class="lead">Глубина двигает срез по модели: от бугров к верхушке. Прозрачность гасит саму оболочку. Учебная визуализация, не сегментация этого скана.</p>
       <label>Глубина среза <span id="layerReadout">${esc(tissue.title)}</span>
         <input id="layerDepth" class="slider" type="range" min="0" max="1" step="0.01" value="${state.layerDepth}" aria-label="Глубина среза по зубу">
@@ -1663,6 +1682,7 @@ function renderPanel(keepScroll) {
     };
     panel.innerHTML = (views[state.moduleId] || renderHome)();
     if (state.moduleId === 'home') paintSearch();
+    bindAtlasMotion(panel);
     renderTools();
     syncViewerChrome();
     show3d(wants3d());
@@ -2162,7 +2182,7 @@ document.body.addEventListener('click', (event) => {
         state.isolate = '';
         state.explain = false;
         if (state.moduleId === 'primary') state.showPrimaryModel = true;
-        if (state.moduleId === 'favorites') state.moduleId = 'anatomy';
+        if (state.moduleId === 'favorites' || state.moduleId === 'home') state.moduleId = 'anatomy';
         refresh();
         return;
     }
@@ -2593,9 +2613,9 @@ panel.addEventListener('input', (event) => {
         viewer?.setClip(peelClip(state.layerDepth));
         const tissue = TISSUES.find((item) => item.id === state.tissueId);
         const readout = document.getElementById('layerReadout');
-        if (readout && tissue) readout.textContent = tissue.title;
+        if (readout && tissue) readout.textContent = layerMap[tissue.id]?.length ? tissue.title : "Схема: " + tissue.title;
         const tag = document.getElementById('filmTag');
-        if (tag && tissue) tag.textContent = tissue.title;
+        if (tag && tissue) tag.textContent = layerMap[tissue.id]?.length ? tissue.title : "Схема: " + tissue.title;
         if (tissue) captionEl.textContent = `${tissue.title}. Срез учебной модели, не отдельная сетка ткани.`;
         document.querySelectorAll('.band').forEach((band) => {
             band.classList.toggle('on', band.dataset.id === state.tissueId);

@@ -123,6 +123,7 @@ export function createViewer(host, loadingEl) {
     const sliceRay = new THREE.Raycaster();
     let alive = true;
     let paused = false;
+    let visible = true;
     let tween = null;
     const listeners = new Set();
 
@@ -1073,7 +1074,7 @@ export function createViewer(host, loadingEl) {
     function animate() {
         if (!alive) return;
         requestAnimationFrame(animate);
-        if (paused) return;
+        if (paused || !visible) return;
         const now = performance.now();
         const step = now - frameStamp;
         frameStamp = now;
@@ -1148,6 +1149,7 @@ export function createViewer(host, loadingEl) {
         setShellOpacity,
         onLandmark(fn) { listeners.add(fn); },
         setAutoRotate(value) { controls.autoRotate = value; },
+        setVisible(value) { visible = Boolean(value); if (visible) { frameStamp = performance.now(); awakeUntil = frameStamp + 500; resize(); } },
         setLabelsMode(mode) {
             labelsMode = mode;
             showSelectedText = true;

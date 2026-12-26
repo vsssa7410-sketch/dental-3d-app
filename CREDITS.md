@@ -93,3 +93,10 @@ Motion One, anime.js и GSAP не подключались. Переходы с�
 - Слои: стопка и ползунки прозрачности двигают схему; если отдельной сетки нет, текст об этом остаётся. Раздвижение двигает полосы и, при наличии сеток, сами сетки.
 - Сечения: четыре направления, ползунок, автослайдер, окно среза, «Показать как на снимке», клик по окну пишет ближайший ориентир, если он размечен.
 - При выключенном CDN three.js приложение не соберёт сцену; локальные GLB и тексты остаются в папке `models`.
+
+## Кадры карусели Atlas Cobalt (новый интерфейс)
+
+- atlas-preview-skull-bones.png, atlas-preview-heart.png, atlas-preview-respiration.png: кадры существующих GLB BodyParts3D 4.0, © The Database Center for Life Science, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [источник и лицензия](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html). Рендеринг камерой атласа, обрезка прозрачных полей; геометрия не изменена.
+- atlas-preview-m31.png: кадр существующей учебной GLB-модели зуба 31, University of Dundee, School of Dentistry, [Dundee Tooth Morphology](https://sketchfab.com/DundeeDental), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Рендеринг камерой атласа, обрезка прозрачных полей; геометрия не изменена.
+- Кадры прежних сканов без явной лицензии не добавлялись в карусель. Существующий каталог и все GLB оставлены как есть.
+
